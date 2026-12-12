@@ -66,6 +66,7 @@ export default defineConfig(({ mode }) => {
   const useHTTPS = env.VITE_USE_HTTPS === "true";
 
   return {
+    base: mode === "production" ? "/stan-desktop/" : "/",
     plugins: [
       react(),
       tailwindcss(),
