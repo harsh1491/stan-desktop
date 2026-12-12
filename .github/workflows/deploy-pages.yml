@@ -42,9 +42,10 @@ jobs:
         run: pnpm install --no-frozen-lockfile
 
       - name: Build web app for GitHub Pages
+        env:
+          VITE_BASE_PATH: /stan-desktop/
         run: |
           pnpm --filter meshtastic-web... build
-          pnpm --filter meshtastic-web build -- --base="/stan-desktop/"
           cp apps/web/dist/index.html apps/web/dist/404.html
 
       - name: Upload Pages artifact

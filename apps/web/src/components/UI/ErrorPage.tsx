@@ -74,7 +74,7 @@ export function ErrorPage({ error }: Pick<FallbackProps, "error">) {
 
         <div className="hidden md:block md:max-w-64 lg:max-w-80 w-full aspect-suqare">
           <img
-            src="/logo.png"
+            src={`${import.meta.env.BASE_URL}logo.png`}
             alt="STAN Desktop error"
             className="max-w-full h-auto"
           />

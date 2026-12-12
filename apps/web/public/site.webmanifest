@@ -1,13 +1,13 @@
-{
+﻿{
   "name": "STAN Desktop",
-  "short_name": "Web Client",
+  "short_name": "STAN Desktop",
   "start_url": ".",
   "description": "STAN Desktop Web App",
   "icons": [
     {
-      "src": "/logo.png",
+      "src": "logo.png",
       "sizes": "any",
-      "type": "image/svg+xml"
+      "type": "image/png"
     }
   ],
   "theme_color": "#67ea94",
