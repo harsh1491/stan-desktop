@@ -32,8 +32,8 @@
     "submit": "Submit"
   },
   "app": {
-    "title": "Meshtastic",
-    "fullTitle": "Meshtastic Web Client"
+    "title": "STAN Desktop",
+    "fullTitle": "STAN Desktop"
   },
   "loading": "Đang tải...",
   "unit": {
@@ -126,7 +126,7 @@
     "num": "??"
   },
   "nodeUnknownPrefix": "!",
-  "fallbackName": "Meshtastic {{last4}}",
+  "fallbackName": "STAN Desktop {{last4}}",
   "node": "Điểm",
   "formValidation": {
     "unsavedChanges": "Unsaved changes",

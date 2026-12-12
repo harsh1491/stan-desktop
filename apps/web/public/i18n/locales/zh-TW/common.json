@@ -32,8 +32,8 @@
     "submit": "套用"
   },
   "app": {
-    "title": "Meshtastic",
-    "fullTitle": "Meshtastic 網頁版"
+    "title": "STAN Desktop",
+    "fullTitle": "STAN Desktop 網頁版"
   },
   "loading": "載入中……",
   "unit": {
@@ -126,7 +126,7 @@
     "num": "？？"
   },
   "nodeUnknownPrefix": "！",
-  "fallbackName": "Meshtastic {{last4}}",
+  "fallbackName": "STAN Desktop {{last4}}",
   "node": "節點",
   "formValidation": {
     "unsavedChanges": "未儲存的變更",

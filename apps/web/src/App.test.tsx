@@ -48,6 +48,7 @@ vi.mock("@tanstack/react-router-devtools", () => ({
 const renderApp = async (path: string) => {
   const rootRoute = createRootRoute({ component: App });
   const router = createRouter({
+    basepath: import.meta.env.BASE_URL,
     routeTree: rootRoute.addChildren([
       createRoute({
         getParentRoute: () => rootRoute,

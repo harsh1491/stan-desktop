@@ -516,19 +516,11 @@ export const OnboardingWizard = ({ onFinish }: OnboardingWizardProps) => {
             aria-hidden="true"
             className="flex size-8 items-center justify-center rounded-lg bg-accent text-on-accent"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2.6}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="m3 18 6-10 4 7" />
-              <path d="m12 18 5-9 4 9" />
-            </svg>
+            <img
+              src={`${import.meta.env.BASE_URL}logo.png`}
+              alt=""
+              className="size-5 object-contain"
+            />
           </span>
           {t("frame.brand")}
         </span>

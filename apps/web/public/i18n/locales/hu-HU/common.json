@@ -32,8 +32,8 @@
     "submit": "Mentés"
   },
   "app": {
-    "title": "Meshtastic",
-    "fullTitle": "Meshtastic Web Kliens"
+    "title": "STAN Desktop",
+    "fullTitle": "STAN Desktop Web Kliens"
   },
   "loading": "Töltés...",
   "unit": {
@@ -126,7 +126,7 @@
     "num": "??"
   },
   "nodeUnknownPrefix": "!",
-  "fallbackName": "Meshtastic {{last4}}",
+  "fallbackName": "STAN Desktop {{last4}}",
   "node": "Csomópont",
   "formValidation": {
     "unsavedChanges": "Nem mentett módosítások",

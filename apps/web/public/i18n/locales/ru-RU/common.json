@@ -32,8 +32,8 @@
     "submit": "Продолжить"
   },
   "app": {
-    "title": "Meshtastic",
-    "fullTitle": "Веб-клиент Meshtastic"
+    "title": "STAN Desktop",
+    "fullTitle": "Веб-клиент STAN Desktop"
   },
   "loading": "Загрузка...",
   "unit": {
@@ -126,7 +126,7 @@
     "num": "??"
   },
   "nodeUnknownPrefix": "!",
-  "fallbackName": "Meshtastic {{last4}}",
+  "fallbackName": "STAN Desktop {{last4}}",
   "node": "Нода",
   "formValidation": {
     "unsavedChanges": "Несохраненные изменения",

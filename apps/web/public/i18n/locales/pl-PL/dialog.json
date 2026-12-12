@@ -7,7 +7,7 @@
     "title": "Importuj zestaw kanałów",
     "description": "Paste a channel link or the link from a channel QR code. Channel links start with \"<italic>https://meshtastic.org/e/</italic>\".",
     "error": {
-      "invalidUrl": "This isn't a Meshtastic channel link.",
+      "invalidUrl": "This isn't a STAN Desktop channel link.",
       "noChannels": "This link has no channels."
     },
     "channelSetUrl": "Adres URL kanału/kod QR",
@@ -79,7 +79,7 @@
       "selectDevice": "Wybierz urządzenie",
       "selected": "Wybrano urządzenie Bluetooth",
       "notSelected": "Nie wybrano urządzenia",
-      "helperText": "Używa usługi Meshtastic Bluetooth do wykrycia."
+      "helperText": "Używa usługi STAN Desktop Bluetooth do wykrycia."
     },
     "serialConnection": {
       "namePlaceholder": "Mój węzeł szeregowy",
@@ -308,7 +308,7 @@
     "selectOne": "Select at least one channel to share.",
     "waitingForLora": "Waiting for this radio's LoRa settings to load. A Replace link needs them; an Add link doesn't.",
     "sharableUrl": "Udostępniony URL",
-    "shareTitle": "Meshtastic channels"
+    "shareTitle": "STAN Desktop channels"
   },
   "reboot": {
     "title": "Uruchom ponownie",

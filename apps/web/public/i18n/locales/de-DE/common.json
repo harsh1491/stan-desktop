@@ -32,8 +32,8 @@
     "submit": "Absenden"
   },
   "app": {
-    "title": "Meshtastic",
-    "fullTitle": "Meshtastic Web-Applikation"
+    "title": "STAN Desktop",
+    "fullTitle": "STAN Desktop Web-Applikation"
   },
   "loading": "Wird geladen...",
   "unit": {
@@ -126,7 +126,7 @@
     "num": "???"
   },
   "nodeUnknownPrefix": "!",
-  "fallbackName": "Meshtastic {{last4}}",
+  "fallbackName": "STAN Desktop {{last4}}",
   "node": "Knoten",
   "formValidation": {
     "unsavedChanges": "Ungespeicherte Änderungen",

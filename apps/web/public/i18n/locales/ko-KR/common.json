@@ -32,8 +32,8 @@
     "submit": "제출"
   },
   "app": {
-    "title": "Meshtastic",
-    "fullTitle": "Meshtastic 웹 클라이언트"
+    "title": "STAN Desktop",
+    "fullTitle": "STAN Desktop 웹 클라이언트"
   },
   "loading": "로딩 중...",
   "unit": {
@@ -126,7 +126,7 @@
     "num": "??"
   },
   "nodeUnknownPrefix": "!",
-  "fallbackName": "Meshtastic {{last4}}",
+  "fallbackName": "STAN Desktop {{last4}}",
   "node": "노드",
   "formValidation": {
     "unsavedChanges": "변경 내용이 저장되지 않았습니다",

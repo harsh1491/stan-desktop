@@ -124,6 +124,16 @@ export const AppRail = ({
         aria-label={t("shell.appNavigation")}
         className="flex w-[72px] shrink-0 flex-col items-center gap-2 border-r border-subtle bg-rail py-3"
       >
+        <RailTooltip label="STAN Desktop">
+          <div className="flex size-10 items-center justify-center rounded-xl">
+            <img
+              src={`${import.meta.env.BASE_URL}logo.png`}
+              alt="STAN Desktop"
+              className="size-8 object-contain"
+            />
+          </div>
+        </RailTooltip>
+        <div aria-hidden="true" className="my-0.5 h-px w-8 bg-raised" />
         <Tooltip>
           <DeviceMenu side="right" align="start">
             <TooltipTrigger asChild>

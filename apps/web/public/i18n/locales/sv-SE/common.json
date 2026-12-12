@@ -32,8 +32,8 @@
     "submit": "Spara"
   },
   "app": {
-    "title": "Meshtastic",
-    "fullTitle": "Meshtastic webbklient"
+    "title": "STAN Desktop",
+    "fullTitle": "STAN Desktop webbklient"
   },
   "loading": "Laddar...",
   "unit": {
@@ -126,7 +126,7 @@
     "num": "??"
   },
   "nodeUnknownPrefix": "!",
-  "fallbackName": "Meshtastic {{last4}}",
+  "fallbackName": "STAN Desktop {{last4}}",
   "node": "Nod",
   "formValidation": {
     "unsavedChanges": "Osparade ändringar",

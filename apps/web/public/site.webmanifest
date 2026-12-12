@@ -1,11 +1,11 @@
 {
-  "name": "Meshtastic Web Client",
+  "name": "STAN Desktop",
   "short_name": "Web Client",
   "start_url": ".",
-  "description": "Meshtastic Web App",
+  "description": "STAN Desktop Web App",
   "icons": [
     {
-      "src": "/logo.svg",
+      "src": "/logo.png",
       "sizes": "any",
       "type": "image/svg+xml"
     }

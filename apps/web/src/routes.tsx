@@ -239,6 +239,7 @@ export const routeTree = rootRoute.addChildren([
 ]);
 
 const router = createRouter({
+  basepath: import.meta.env.BASE_URL,
   routeTree,
   context: {
     stores: {

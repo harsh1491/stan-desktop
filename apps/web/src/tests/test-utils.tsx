@@ -16,6 +16,7 @@ const Providers = () => {
   });
 
   const router = createRouter({
+    basepath: import.meta.env.BASE_URL,
     routeTree,
     history: memoryHistory,
     context: {

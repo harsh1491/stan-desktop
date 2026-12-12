@@ -8,7 +8,7 @@
     "deleteConfirm": "Delete {{name}}?"
   },
   "page": {
-    "title": "Connect to a Meshtastic device",
+    "title": "Connect to a STAN Desktop device",
     "description": "Add a device connection via HTTP, Bluetooth, or Serial. Your saved connections will be saved in your browser."
   },
   "connectionType_ble": "BLE",
@@ -59,7 +59,7 @@
   },
   "noRadio": {
     "title": "No radio connected",
-    "description": "Connect your Meshtastic radio over Bluetooth, USB or the network to see your messages, nodes and map.",
+    "description": "Connect your STAN Desktop radio over Bluetooth, USB or the network to see your messages, nodes and map.",
     "connect": "Connect a radio",
     "reconnect": "Reconnect {{name}}",
     "connecting": "Connecting to {{name}}…"
@@ -93,16 +93,16 @@
     },
     "interrupted": {
       "title": "Your radio stopped answering",
-      "intro": "It connected, then dropped or stopped answering. The most common cause is another Meshtastic tab or app using it at the same time."
+      "intro": "It connected, then dropped or stopped answering. The most common cause is another STAN Desktop tab or app using it at the same time."
     },
     "closeOtherTabs": {
-      "serial": "Close other tabs or apps that use the radio's USB port, including Meshtastic tabs on another site or port.",
-      "bluetooth": "Close other Meshtastic tabs, including ones on another site or port. Two connected at once interfere with each other.",
-      "http": "Close other Meshtastic tabs or apps connected to this address, including ones on another site or port. Two at once interfere with each other."
+      "serial": "Close other tabs or apps that use the radio's USB port, including STAN Desktop tabs on another site or port.",
+      "bluetooth": "Close other STAN Desktop tabs, including ones on another site or port. Two connected at once interfere with each other.",
+      "http": "Close other STAN Desktop tabs or apps connected to this address, including ones on another site or port. Two at once interfere with each other."
     },
-    "quitApps": "Quit apps that use the port, such as the Meshtastic CLI, a serial monitor or Arduino IDE.",
+    "quitApps": "Quit apps that use the port, such as the STAN Desktop CLI, a serial monitor or Arduino IDE.",
     "retry": "Then try again.",
-    "elsewhere": "Meshtastic tabs on another site or port, and other apps, can't be switched from here. Close them yourself."
+    "elsewhere": "STAN Desktop tabs on another site or port, and other apps, can't be switched from here. Close them yourself."
   },
   "errors": {
     "certNotTrusted": "Self-signed certificate not trusted. Open {{url}} in a new tab, accept the security warning, then return here and try again.",
@@ -153,8 +153,8 @@
   },
   "firmwareUpdate": {
     "title": "ファームウェアの更新があります",
-    "message": "{{current}} is installed. Stable {{stable}} is available. Open Meshtastic Flasher to update this hardware.",
-    "action": "Meshtastic Flasher を開く",
-    "actionHint": "Opens Meshtastic Flasher in a new tab to update this radio to stable {{stable}}."
+    "message": "{{current}} is installed. Stable {{stable}} is available. Open STAN Desktop Flasher to update this hardware.",
+    "action": "STAN Desktop Flasher を開く",
+    "actionHint": "Opens STAN Desktop Flasher in a new tab to update this radio to stable {{stable}}."
   }
 }

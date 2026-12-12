@@ -32,8 +32,8 @@
     "submit": "Enviar"
   },
   "app": {
-    "title": "Meshtastic",
-    "fullTitle": "Cliente Web Meshtastic"
+    "title": "STAN Desktop",
+    "fullTitle": "Cliente Web STAN Desktop"
   },
   "loading": "Cargando...",
   "unit": {
@@ -126,7 +126,7 @@
     "num": "??"
   },
   "nodeUnknownPrefix": "!",
-  "fallbackName": "Meshtastic {{last4}}",
+  "fallbackName": "STAN Desktop {{last4}}",
   "node": "Nodo",
   "formValidation": {
     "unsavedChanges": "Cambios no guardados",

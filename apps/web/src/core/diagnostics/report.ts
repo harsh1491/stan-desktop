@@ -111,7 +111,7 @@ export function formatDiagnostics(
       ? context.connections.map(connectionLine)
       : ["  (none)"];
   return [
-    "Meshtastic web client diagnostics",
+    "STAN Desktop diagnostics",
     `Generated: ${iso(context.generatedAt)}`,
     `App: ${appLine(context.build)}`,
     `Browser: ${context.userAgent || "unknown"}`,

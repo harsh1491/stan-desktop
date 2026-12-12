@@ -7,6 +7,7 @@ import { routeTree } from "./routes.tsx";
 
 const load = async (path: string) => {
   const router = createRouter({
+    basepath: import.meta.env.BASE_URL,
     routeTree,
     history: createMemoryHistory({ initialEntries: [path] }),
     context: { stores: {} as never, i18n: {} as never },

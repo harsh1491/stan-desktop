@@ -351,7 +351,7 @@ export function deviceProfileFileName(
     sanitizeExportNameSegment(longName) ??
     sanitizeExportNameSegment(shortName) ??
     FALLBACK_NODE_NAME;
-  return `Meshtastic_${name}_${dateStamp(date)}_nodeConfig.cfg`;
+  return `STAN_Desktop_${name}_${dateStamp(date)}_nodeConfig.cfg`;
 }
 
 /** What the import reads from the connected node. */

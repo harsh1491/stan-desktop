@@ -63,7 +63,7 @@ export const DebugPanel = (_props: ConfigProps) => {
 
   const exportLogs = () =>
     downloadTextFile(
-      `Meshtastic_device_log_${new Date().toISOString().replace(/[:.]/g, "-")}.txt`,
+      `STAN_Desktop_device_log_${new Date().toISOString().replace(/[:.]/g, "-")}.txt`,
       `${shown.map(formatLogEntry).join("\n")}\n`,
     );
 

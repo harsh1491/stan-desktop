@@ -32,8 +32,8 @@
     "submit": "Lähetä"
   },
   "app": {
-    "title": "Meshtastic",
-    "fullTitle": "Meshtastic Web Client"
+    "title": "STAN Desktop",
+    "fullTitle": "STAN Desktop"
   },
   "loading": "Ladataan...",
   "unit": {
@@ -126,7 +126,7 @@
     "num": "??"
   },
   "nodeUnknownPrefix": "!",
-  "fallbackName": "Meshtastic {{last4}}",
+  "fallbackName": "STAN Desktop {{last4}}",
   "node": "Laite",
   "formValidation": {
     "unsavedChanges": "Tallentamattomat muutokset",

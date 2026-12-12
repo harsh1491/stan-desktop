@@ -18,19 +18,11 @@ import { useTranslation } from "react-i18next";
 
 /** The Meshtastic mark, as the welcome wizard draws it. */
 const MeshtasticMark = () => (
-  <svg
-    width="36"
-    height="36"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={2.6}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="m3 18 6-10 4 7" />
-    <path d="m12 18 5-9 4 9" />
-  </svg>
+  <img
+    src={`${import.meta.env.BASE_URL}logo.png`}
+    alt="STAN Desktop"
+    className="size-9 object-contain"
+  />
 );
 
 export interface NoRadioEmptyStateProps {
@@ -57,7 +49,15 @@ export function NoRadioEmptyState({
 }: NoRadioEmptyStateProps) {
   const { t } = useTranslation("connections");
   return (
-    <main className="flex min-h-full flex-1 items-center justify-center bg-app px-4 py-10 text-primary">
+    <main className="relative flex min-h-full flex-1 items-center justify-center bg-app px-4 py-10 text-primary">
+      <div className="absolute top-4 left-5 flex items-center gap-2.5">
+        <img
+          src={`${import.meta.env.BASE_URL}logo.png`}
+          alt="STAN Desktop"
+          className="size-8 object-contain"
+        />
+        <span className="text-sm font-semibold text-primary">STAN Desktop</span>
+      </div>
       <EmptyState
         icon={<MeshtasticMark />}
         title={t("noRadio.title")}

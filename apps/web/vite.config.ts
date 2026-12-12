@@ -71,9 +71,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       ...(useHTTPS ? [basicSsl()] : []),
       indexHtml({
-        title: isTest
-          ? "Meshtastic Web Client (TEST)"
-          : "Meshtastic Web Client",
+        title: isTest ? "STAN Desktop (TEST)" : "STAN Desktop",
         cookieYesClientId: isProd ? env.VITE_COOKIEYES_CLIENT_ID : undefined,
       }),
       VitePWA({

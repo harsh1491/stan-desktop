@@ -32,8 +32,8 @@
     "submit": "Gönder"
   },
   "app": {
-    "title": "Meshtastic",
-    "fullTitle": "Meshtastic Web İstemci"
+    "title": "STAN Desktop",
+    "fullTitle": "STAN Desktop Web İstemci"
   },
   "loading": "Yükleniyor...",
   "unit": {
@@ -126,7 +126,7 @@
     "num": "??"
   },
   "nodeUnknownPrefix": "!",
-  "fallbackName": "Meshtastic {{last4}}",
+  "fallbackName": "STAN Desktop {{last4}}",
   "node": "Node",
   "formValidation": {
     "unsavedChanges": "Kaydedilmemiş değişiklikler",
