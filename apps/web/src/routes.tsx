@@ -1,9 +1,6 @@
 import { DialogManager } from "@components/Dialog/DialogManager.tsx";
 import type { TabBarStaticData } from "@components/Shell/navItems.ts";
 import { useAppStore } from "@core/stores";
-import MapPage from "@pages/Map/index.tsx";
-import MessagesPage from "@pages/Messages.tsx";
-import NodesPage from "@pages/Nodes/index.tsx";
 import ConfigPage from "@pages/Settings/index.tsx";
 import { settingsSearchSchema } from "@pages/Settings/sectionProps.ts";
 import WelcomePage from "@pages/Welcome/index.tsx";
@@ -37,83 +34,40 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   loader: () => {
-    // Messages is the home screen; with nothing selected it shows the Chats list.
-    return redirect({ to: "/messages", replace: true });
+    return redirect({ to: "/settings", replace: true });
   },
 });
 
 const messagesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/messages",
-  component: MessagesPage,
-});
-
-const conversationParamsSchema = z.object({
-  type: z.enum(["direct", "broadcast"]),
-  chatId: z.coerce.number().int().min(0).max(4294967294), // max is 0xffffffff - 1
+  beforeLoad: () => {
+    throw redirect({ to: "/settings", replace: true });
+  },
 });
 
 export const messagesWithParamsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/messages/$type/$chatId",
-  component: MessagesPage,
-  // A conversation is a full screen on mobile, so the tab bar steps aside.
-  staticData: { hideTabBar: true },
-  // A malformed link goes to the Chats list rather than the crash screen.
-  parseParams: (params) => {
-    const parsed = conversationParamsSchema.safeParse(params);
-    if (!parsed.success) {
-      throw redirect({ to: "/messages", replace: true });
-    }
-    return parsed.data;
+  beforeLoad: () => {
+    throw redirect({ to: "/settings", replace: true });
   },
 });
 
 const mapRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/map",
-  component: MapPage,
-});
-
-const coordParamsSchema = z.object({
-  // Accept "strings" from the URL, coerce to number, then validate
-  long: z.coerce
-    .number()
-    .refine(
-      (n) => Number.isFinite(n) && n >= -180 && n <= 180,
-      "Invalid longitude (-180..180).",
-    ),
-  lat: z.coerce
-    .number()
-    .refine(
-      (n) => Number.isFinite(n) && n >= -90 && n <= 90,
-      "Invalid latitude (-90..90).",
-    ),
-  // Typical web map zoom levels ~0..22 (adjust if your map lib differs)
-  zoom: z.coerce
-    .number()
-    .int()
-    .min(0, "Zoom too small.")
-    .max(22, "Zoom too large."),
+  beforeLoad: () => {
+    throw redirect({ to: "/settings", replace: true });
+  },
 });
 
 export const mapWithParamsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/map/$long/$lat/$zoom",
-  component: MapPage,
-  parseParams: (raw) => {
-    const parsed = coordParamsSchema.safeParse(raw);
-    if (!parsed.success) {
-      throw redirect({ to: "/map", replace: true });
-    }
-    return parsed.data;
+  beforeLoad: () => {
+    throw redirect({ to: "/settings", replace: true });
   },
-  // // This controls how params are serialized when you navigate/link
-  // stringifyParams: (p) => ({
-  //   long: String(p.long),
-  //   lat: String(p.lat),
-  //   zoom: String(p.zoom),
-  // }),
 });
 
 // Navigating between settings sections keeps `?node=`; Exit drops it.
@@ -129,10 +83,6 @@ const settingsTabSearchSchema = settingsSearchSchema.extend({
   tab: z.string().optional(),
 });
 
-// A section is a full screen on mobile (back returns to the Settings
-// list), so it hides the tab bar there.
-// Generic over the literal path, so `/settings/<section>` is in the route
-// tree's types and links to it are checked.
 const settingsPage = <const P extends string>(path: P) =>
   createRoute({
     getParentRoute: () => settingsRoute,
@@ -141,7 +91,6 @@ const settingsPage = <const P extends string>(path: P) =>
     staticData: { hideTabBar: true },
   });
 
-// `?tab=` opens a Device configuration subsection or a module.
 const settingsTabbedPage = <const P extends string>(path: P) =>
   createRoute({
     getParentRoute: () => settingsRoute,
@@ -167,7 +116,6 @@ export const messageFilterRoute = settingsPage("message-filter");
 export const aboutRoute = settingsPage("about");
 export const helpRoute = settingsPage("help");
 
-// Radio Config used to group LoRa, Channels and Security.
 const legacyRadioRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "radio",
@@ -176,9 +124,6 @@ const legacyRadioRoute = createRoute({
   },
 });
 
-// First-run setup, also reachable any time to walk through it again. App
-// renders it full screen, outside the shell, and redirects first-time
-// visitors here once the saved connections have loaded.
 export const welcomeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/welcome",
@@ -189,7 +134,9 @@ export const welcomeRoute = createRoute({
 const nodesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/nodes",
-  component: NodesPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/settings", replace: true });
+  },
 });
 
 const dialogWithParamsRoute = createRoute({
@@ -198,13 +145,12 @@ const dialogWithParamsRoute = createRoute({
   component: DialogManager,
 });
 
-// Old bookmarks: the Connections screen is now a drawer over the app.
 const connectionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/connections",
   beforeLoad: () => {
     useAppStore.getState().openConnections();
-    throw redirect({ to: "/", replace: true });
+    throw redirect({ to: "/settings", replace: true });
   },
 });
 

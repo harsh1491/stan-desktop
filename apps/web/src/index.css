@@ -861,3 +861,200 @@ img {
   top: calc(anchor(bottom) + 0.25rem);
   right: 0.5rem;
 }
+
+/* === STAN DESKTOP LOOK & FEEL PRESETS === */
+
+/* 1. Tactical Console (Obsidian Slate + Amber + Sharp Geometry) */
+[data-look="tactical"] {
+  --radius-control: 4px;
+  --radius-card: 6px;
+  --radius-panel: 8px;
+}
+
+[data-theme="dark"][data-look="tactical"] {
+  --mt-bg-rail: #070a0e;
+  --mt-bg-app: #0b0f15;
+  --mt-bg-surface: #0f151d;
+  --mt-bg-chat: #131b26;
+  --mt-bg-raised: #1c2635;
+  --mt-bg-selected: #241e11;
+  --mt-bg-rail-active: #241e11;
+  --mt-bg-inset: #151d28;
+
+  --mt-border-subtle: #1e2736;
+  --mt-border-control: #2c394e;
+  --mt-border-input: #64748b;
+  --mt-border-elevated: #384760;
+
+  --mt-fg-primary: #f1f5f9;
+  --mt-fg-secondary: #cbd5e1;
+  --mt-fg-muted: #94a3b8;
+
+  --mt-accent: #f59e0b;
+  --mt-accent-hover: #fbbf24;
+  --mt-on-accent: #090c10;
+  --mt-accent-tint: #291d08;
+  --mt-accent-tint-border: #78490a;
+  --mt-on-accent-tint: #fef3c7;
+  --mt-toggle-on: #d97706;
+  --mt-device-avatar: #b45309;
+  --mt-online: #f59e0b;
+  --mt-focus: #f59e0b;
+}
+
+[data-theme="light"][data-look="tactical"] {
+  --mt-bg-rail: #e5e7eb;
+  --mt-bg-app: #f3f4f6;
+  --mt-bg-surface: #ffffff;
+  --mt-bg-chat: #f9fafb;
+  --mt-bg-raised: #e5e7eb;
+  --mt-bg-selected: #fef3c7;
+  --mt-bg-rail-active: #fde68a;
+  --mt-bg-inset: #f1f3f5;
+
+  --mt-border-subtle: #d1d5db;
+  --mt-border-control: #9ca3af;
+  --mt-border-input: #6b7280;
+  --mt-border-elevated: #9ca3af;
+
+  --mt-accent: #b45309;
+  --mt-accent-hover: #92400e;
+  --mt-on-accent: #ffffff;
+  --mt-accent-tint: #fef3c7;
+  --mt-accent-tint-border: #f59e0b;
+  --mt-on-accent-tint: #451a03;
+  --mt-toggle-on: #b45309;
+  --mt-device-avatar: #b45309;
+  --mt-online: #b45309;
+  --mt-focus: #b45309;
+}
+
+/* 2. Industrial Steel & Cobalt */
+[data-look="cobalt"] {
+  --radius-control: 8px;
+  --radius-card: 10px;
+  --radius-panel: 12px;
+}
+
+[data-theme="dark"][data-look="cobalt"] {
+  --mt-bg-rail: #080e17;
+  --mt-bg-app: #0c1421;
+  --mt-bg-surface: #101a2b;
+  --mt-bg-chat: #142136;
+  --mt-bg-raised: #1c2d47;
+  --mt-bg-selected: #162c4d;
+  --mt-bg-rail-active: #152947;
+  --mt-bg-inset: #152238;
+
+  --mt-border-subtle: #1c2b42;
+  --mt-border-control: #293e5e;
+  --mt-border-input: #64748b;
+  --mt-border-elevated: #334d73;
+
+  --mt-fg-primary: #f0f6fc;
+  --mt-fg-secondary: #c9d8eb;
+  --mt-fg-muted: #8fa6c4;
+
+  --mt-accent: #38bdf8;
+  --mt-accent-hover: #7dd3fc;
+  --mt-on-accent: #061322;
+  --mt-accent-tint: #0e2942;
+  --mt-accent-tint-border: #1d5a8a;
+  --mt-on-accent-tint: #e0f2fe;
+  --mt-toggle-on: #0284c7;
+  --mt-device-avatar: #1d4ed8;
+  --mt-online: #38bdf8;
+  --mt-focus: #38bdf8;
+}
+
+[data-theme="light"][data-look="cobalt"] {
+  --mt-bg-rail: #e4ebf5;
+  --mt-bg-app: #eef3fa;
+  --mt-bg-surface: #ffffff;
+  --mt-bg-chat: #f7fafe;
+  --mt-bg-raised: #dfe8f5;
+  --mt-bg-selected: #dbeafe;
+  --mt-bg-rail-active: #d0e2fc;
+  --mt-bg-inset: #ebf1f9;
+
+  --mt-border-subtle: #cbd5e1;
+  --mt-border-control: #94a3b8;
+  --mt-border-input: #64748b;
+  --mt-border-elevated: #94a3b8;
+
+  --mt-accent: #1d4ed8;
+  --mt-accent-hover: #1e40af;
+  --mt-on-accent: #ffffff;
+  --mt-accent-tint: #dbeafe;
+  --mt-accent-tint-border: #93c5fd;
+  --mt-on-accent-tint: #172554;
+  --mt-toggle-on: #1d4ed8;
+  --mt-device-avatar: #1d4ed8;
+  --mt-online: #1d4ed8;
+  --mt-focus: #1d4ed8;
+}
+
+/* 3. STAN Royal Violet (#8826A4) */
+[data-look="violet"] {
+  --radius-control: 10px;
+  --radius-card: 12px;
+  --radius-panel: 14px;
+}
+
+[data-theme="dark"][data-look="violet"] {
+  --mt-bg-rail: #0d0912;
+  --mt-bg-app: #120d18;
+  --mt-bg-surface: #171020;
+  --mt-bg-chat: #1d1429;
+  --mt-bg-raised: #271b36;
+  --mt-bg-selected: #2f1a42;
+  --mt-bg-rail-active: #2c183d;
+  --mt-bg-inset: #1e152b;
+
+  --mt-border-subtle: #281c38;
+  --mt-border-control: #3a2852;
+  --mt-border-input: #765f94;
+  --mt-border-elevated: #493366;
+
+  --mt-fg-primary: #f5effa;
+  --mt-fg-secondary: #dcd0e8;
+  --mt-fg-muted: #a995bf;
+
+  --mt-accent: #c86be3;
+  --mt-accent-hover: #df9bf2;
+  --mt-on-accent: #18061f;
+  --mt-accent-tint: #2d1338;
+  --mt-accent-tint-border: #8826A4;
+  --mt-on-accent-tint: #f3d9fa;
+  --mt-toggle-on: #8826A4;
+  --mt-device-avatar: #8826A4;
+  --mt-online: #c86be3;
+  --mt-focus: #c86be3;
+}
+
+[data-theme="light"][data-look="violet"] {
+  --mt-bg-rail: #f1ebf5;
+  --mt-bg-app: #f7f3fa;
+  --mt-bg-surface: #ffffff;
+  --mt-bg-chat: #fbf9fc;
+  --mt-bg-raised: #ebe2f2;
+  --mt-bg-selected: #f3e4f7;
+  --mt-bg-rail-active: #ebd4f2;
+  --mt-bg-inset: #f4eef8;
+
+  --mt-border-subtle: #e2d5eb;
+  --mt-border-control: #cbb5db;
+  --mt-border-input: #7e688f;
+  --mt-border-elevated: #cbb5db;
+
+  --mt-accent: #8826A4;
+  --mt-accent-hover: #6d1d85;
+  --mt-on-accent: #ffffff;
+  --mt-accent-tint: #f5e6fa;
+  --mt-accent-tint-border: #c67bdb;
+  --mt-on-accent-tint: #3b0d4a;
+  --mt-toggle-on: #8826A4;
+  --mt-device-avatar: #8826A4;
+  --mt-online: #8826A4;
+  --mt-focus: #8826A4;
+}

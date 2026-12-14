@@ -1,4 +1,5 @@
-import LanguageSwitcher from "@components/LanguageSwitcher.tsx";
+﻿import LanguageSwitcher from "@components/LanguageSwitcher.tsx";
+import { LookSwitcher } from "@components/LookSwitcher.tsx";
 import {
   SettingsGroup,
   SettingsRow,
@@ -7,25 +8,18 @@ import {
 import ThemeSwitcher from "@components/ThemeSwitcher.tsx";
 import { Callout } from "@components/UI/Callout.tsx";
 import { SettingRow } from "@components/UI/SettingRow.tsx";
-import { useAppStore } from "@core/stores";
 import { BUILD_INFO, type BuildInfo } from "@core/utils/buildInfo.ts";
 import { useTranslation } from "react-i18next";
 import type { ConfigProps } from "./sectionProps.ts";
 
 /**
  * App preferences, stored in this browser and applied straight away.
- * Android's Units setting is left out: the web has no shared
- * distance/altitude formatter to apply it to.
  */
 export const AppSettings = ({
   build = BUILD_INFO,
 }: ConfigProps & { build?: BuildInfo }) => {
   const { t } = useTranslation("ui");
   const notAvailable = t("settingsPages.app.notAvailable");
-  const reopenLastConversation = useAppStore((s) => s.reopenLastConversation);
-  const setReopenLastConversation = useAppStore(
-    (s) => s.setReopenLastConversation,
-  );
 
   return (
     <SettingsSections>
@@ -36,6 +30,12 @@ export const AppSettings = ({
         title={t("settingsPages.app.appearance")}
         description={t("settingsPages.app.appearanceDescription")}
       >
+        <SettingsRow
+          label="Look & Feel"
+          description="Choose the color palette, surface contrast, and corner style"
+        >
+          <LookSwitcher />
+        </SettingsRow>
         <SettingsRow
           label={t("settingsPages.app.theme")}
           description={t("settingsPages.app.themeDescription")}
@@ -48,18 +48,6 @@ export const AppSettings = ({
         >
           <LanguageSwitcher />
         </SettingsRow>
-      </SettingsGroup>
-      <SettingsGroup
-        title={t("settingsPages.app.navigation")}
-        description={t("settingsPages.app.navigationDescription")}
-      >
-        <SettingRow
-          kind="switch"
-          label={t("settingsPages.app.reopenLastConversation")}
-          help={t("settingsPages.app.reopenLastConversationDescription")}
-          checked={reopenLastConversation}
-          onCheckedChange={setReopenLastConversation}
-        />
       </SettingsGroup>
       <SettingsGroup
         title={t("settingsPages.app.build")}

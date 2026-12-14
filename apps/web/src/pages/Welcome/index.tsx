@@ -9,7 +9,7 @@ const WelcomePage = () => {
   const navigate = useNavigate();
   return (
     <OnboardingWizard
-      onFinish={() => void navigate({ to: "/messages", replace: true })}
+      onFinish={() => void navigate({ to: "/settings", replace: true })}
     />
   );
 };
