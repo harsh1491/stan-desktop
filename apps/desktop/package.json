@@ -1,0 +1,38 @@
+{
+  "name": "stan-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "STAN Desktop Radio Configuration Tool",
+  "author": "STAN Desktop",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare:web": "node ./prepare-web.mjs",
+    "start": "pnpm run prepare:web && electron .",
+    "dist": "node ./build-exe.mjs"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.standesktop.configurator",
+    "productName": "STAN Desktop",
+    "npmRebuild": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "icon.ico",
+      "icon.png",
+      "web-dist/**/*"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "icon.ico",
+      "signExecutable": false
+    }
+  }
+}

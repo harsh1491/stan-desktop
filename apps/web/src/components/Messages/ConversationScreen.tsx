@@ -87,8 +87,13 @@ export const ConversationScreen = ({
     undefined,
   );
 
+  const [confirmWipeFor, setConfirmWipeFor] = useState<string | undefined>(
+    undefined,
+  );
   const isDm = conversation.kind === "direct";
   const peer = conversation.kind === "direct" ? conversation.peer : undefined;
+  const wipeCommand =
+    isDm && peer !== undefined ? `WIPE:${formatNodeId(peer)}` : undefined;
   const channelIndex =
     conversation.kind === "channel" ? conversation.channel : 0;
   const channel = useChannel(channelIndex);
@@ -309,6 +314,7 @@ export const ConversationScreen = ({
             ? {
                 onTraceroute: nodeActions.traceroute,
                 onRequestPosition: nodeActions.requestPosition,
+                onEmergencyWipe: () => setConfirmWipeFor(key),
                 ...(peerRow?.lngLat
                   ? { onShowOnMap: nodeActions.showOnMap }
                   : {}),
@@ -369,6 +375,11 @@ export const ConversationScreen = ({
           setConfirmClearFor(open ? key : undefined)
         }
         onClear={() => void client?.chat.clearConversation(conversation)}
+        confirmWipe={confirmWipeFor === key}
+        onConfirmWipeChange={(open) =>
+          setConfirmWipeFor(open ? key : undefined)
+        }
+        {...(wipeCommand === undefined ? {} : { wipeCommand })}
       />
     </ShellPage>
   );

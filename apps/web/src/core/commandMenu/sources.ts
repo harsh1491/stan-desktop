@@ -184,6 +184,9 @@ export const nodeCommands = (
   }));
 
 const navigationEntries = [
+  { id: "messages", labelKey: "goto.command.messages" },
+  { id: "nodes", labelKey: "goto.command.nodes" },
+  { id: "map", labelKey: "goto.command.map" },
   { id: "settings", labelKey: "goto.command.config" },
 ] as const satisfies ReadonlyArray<{
   id: NavDestination & CommandIconName;
@@ -473,6 +476,8 @@ export const pinCommands = (
 
 /** The whole root registry, in default order within each group. */
 export const buildRegistry = (input: RegistryInput): Command[] => [
+  ...conversationCommands(input),
+  ...nodeCommands(input),
   ...actionCommands(input),
   ...navigationCommands(input.t),
   ...settingsCommands(input),

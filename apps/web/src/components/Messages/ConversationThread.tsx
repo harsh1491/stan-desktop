@@ -52,6 +52,10 @@ export interface ConversationThreadProps {
   confirmClear: boolean;
   onConfirmClearChange: (open: boolean) => void;
   onClear: () => void;
+  /** The header asked to send an emergency wipe command; confirm here. */
+  confirmWipe?: boolean;
+  onConfirmWipeChange?: (open: boolean) => void;
+  wipeCommand?: string;
 }
 const NO_CANDIDATES: readonly MentionSuggestion[] = [];
 
@@ -89,6 +93,9 @@ export const ConversationThread = ({
   confirmClear,
   onConfirmClearChange,
   onClear,
+  confirmWipe = false,
+  onConfirmWipeChange,
+  wipeCommand,
 }: ConversationThreadProps) => {
   const { t, i18n } = useTranslation("messages");
   const locale = i18n.language;
@@ -331,6 +338,35 @@ export const ConversationThread = ({
           onClear();
         }}
       />
+      {wipeCommand ? (
+        <ConfirmDialog
+          open={confirmWipe}
+          onOpenChange={(open) => onConfirmWipeChange?.(open)}
+          title="Emergency wipe?"
+          description={`Send "${wipeCommand}" as a direct message to ${title}?`}
+          confirmLabel="Send Wipe"
+          tone="danger"
+          onConfirm={() => {
+            onConfirmWipeChange?.(false);
+            void actions
+              .sendText({
+                text: wipeCommand,
+                destination,
+                channel,
+              })
+              .then((result) => {
+                if (Result.isError(result)) {
+                  failToast("Failed to send emergency wipe command.");
+                  return;
+                }
+                toast({
+                  title: "Emergency wipe sent",
+                  description: `Sent ${wipeCommand} to ${title}.`,
+                });
+              });
+          }}
+        />
+      ) : null}
     </>
   );
 };

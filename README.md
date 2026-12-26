@@ -1,3 +1,5 @@
+pnpm --filter meshtastic-web dev
+
 <h1 align="center">Meshtastic Web</h1>
 
 <p align="center">

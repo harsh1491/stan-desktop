@@ -11,6 +11,9 @@ export const CHORD_LEADER = "g";
 
 /** Second key → destination. */
 export const goChords = {
+  c: navPaths.messages,
+  n: navPaths.nodes,
+  m: navPaths.map,
   s: navPaths.settings,
 } as const satisfies Record<string, NavPath>;
 

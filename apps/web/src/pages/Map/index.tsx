@@ -1,23 +1,11 @@
-import { FilterControl } from "@components/generic/Filter/FilterControl.tsx";
-import {
-  type FilterState,
-  useFilterNode,
-} from "@components/generic/Filter/useFilterNode.ts";
-import { LayersControl } from "@components/Map/LayersControl.tsx";
 import { MapControls } from "@components/Map/MapControls.tsx";
-import { MapNodeList } from "@components/Map/MapNodeList.tsx";
 import { MeshMap } from "@components/Map/MeshMap.tsx";
 import { NodePins } from "@components/Map/NodePins.tsx";
-import { SelectedNodeCard } from "@components/Map/SelectedNodeCard.tsx";
+import { UnitActionPopup } from "@components/Map/UnitActionPopup.tsx";
 import { NodeResponseDialogs } from "@components/Nodes/NodeResponseDialogs.tsx";
-import { useCollator } from "@components/Nodes/useCollator.ts";
-import { useNodeActions } from "@components/Nodes/useNodeActions.ts";
 import { useNodeLabels } from "@components/Nodes/useNodeLabels.ts";
 import { useNodeRows } from "@components/Nodes/useNodeRows.ts";
-import {
-  HeatmapLayer,
-  type HeatmapMode,
-} from "@components/PageComponents/Map/Layers/HeatmapLayer.tsx";
+import { HeatmapLayer } from "@components/PageComponents/Map/Layers/HeatmapLayer.tsx";
 import {
   generatePrecisionCircles,
   PrecisionLayer,
@@ -31,15 +19,7 @@ import {
 import { WaypointLayer } from "@components/PageComponents/Map/Layers/WaypointLayer.tsx";
 import type { PopupState } from "@components/PageComponents/Map/Popups/PopupWrapper.tsx";
 import { ShellPage } from "@components/Shell/ShellPage.tsx";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@components/shadcn/drawer.tsx";
 import { Button } from "@components/UI/Button.tsx";
-import { IconButton } from "@components/UI/IconButton.tsx";
 import {
   Popover,
   PopoverContent,
@@ -47,41 +27,60 @@ import {
 } from "@components/UI/Popover.tsx";
 import { useIsMobile } from "@core/hooks/useIsMobile.ts";
 import { useMapFitting } from "@core/hooks/useMapFitting.ts";
+import { useTheme } from "@core/hooks/useTheme.ts";
+import { useToast } from "@core/hooks/useToast.ts";
+import { useActiveClient } from "@core/kmp/hooks";
 import { createLogger } from "@core/log.ts";
-import { type MapLayerKey, toggleLayer } from "@core/nodes/mapLayers.ts";
-import { useAppStore } from "@core/stores";
+import {
+  buildBlankStyle,
+  buildOfflineRasterStyle,
+  buildOfflineVectorStyle,
+  ensureMbtilesProtocol,
+  ONLINE_SATELLITE_STYLE,
+  ONLINE_STREET_STYLE,
+} from "@core/map/mbtilesProtocol.ts";
+import {
+  type MbtilesMetadata,
+  MbtilesReader,
+} from "@core/map/mbtilesReader.ts";
+import {
+  clearOfflineArchive,
+  ensureOfflineGlyphsProbed,
+  type LoadedArchive,
+  setOfflineArchive,
+  setOfflineMapLayerMode,
+  setOfflineMapNetworkMode,
+  useOfflineMapStore,
+} from "@core/map/offlineMapStore.ts";
 import {
   derivePins,
   nodeAtLngLat,
   pinLabelsAtZoom,
 } from "@core/nodes/mapPins.ts";
 import {
-  desktopFitPadding,
-  type FitPhase,
-  initialFitPhase,
-  MAP_LAYERS_PANEL_WIDTH,
-  MAP_NODE_PANEL_WIDTH,
-  MAP_OVERLAY_INSET,
-  MAP_VIEW_STORAGE_KEY,
+  type MapView,
   MOBILE_FIT_PADDING,
-  nextFitStep,
-  type OverlayReach,
-  parseMapView,
-  pickInitialView,
-  serializeMapView,
-  shouldPersistMove,
+  NODE_FOCUS_ZOOM,
   viewFromRouteParams,
 } from "@core/nodes/mapView.ts";
-import { matchesNodeSearch } from "@core/nodes/nodeFilters.ts";
-import type { NodeRow } from "@core/nodes/nodeRow.ts";
-import { sortNodeRows } from "@core/nodes/nodeSort.ts";
+import { useAppStore } from "@core/stores";
+import { cn } from "@core/utils/cn.ts";
 import { hasPos } from "@core/utils/geo.ts";
 import { useParams } from "@tanstack/react-router";
-import { FunnelIcon, LayersIcon, ListIcon } from "lucide-react";
 import {
-  type RefObject,
+  DatabaseIcon,
+  GlobeIcon,
+  MapIcon,
+  RotateCwIcon,
+  UploadIcon,
+  WifiIcon,
+  WifiOffIcon,
+  XIcon,
+} from "lucide-react";
+import type { StyleSpecification } from "maplibre-gl";
+import {
+  type ChangeEvent,
   useCallback,
-  useDeferredValue,
   useEffect,
   useId,
   useMemo,
@@ -98,14 +97,11 @@ import {
 
 const log = createLogger("MapPage");
 
-const readSavedView = () => {
-  try {
-    return parseMapView(globalThis.localStorage?.getItem(MAP_VIEW_STORAGE_KEY));
-  } catch (error) {
-    log.warn("failed to read saved map view", { error: String(error) });
-    return undefined;
-  }
-};
+interface UserLocation {
+  lng: number;
+  lat: number;
+  accuracy: number;
+}
 
 const textProp = (value: unknown): string | undefined =>
   typeof value === "string" && value.length > 0 ? value : undefined;
@@ -115,133 +111,38 @@ const numberProp = (value: unknown): number | undefined => {
   return Number.isFinite(n) ? n : undefined;
 };
 
-/**
- * How far the desktop node list and layers card reach into the map, kept
- * up to date as they resize, so fitted nodes land clear of both.
- */
-const useOverlayReach = (
-  leftRef: RefObject<HTMLElement | null>,
-  rightRef: RefObject<HTMLElement | null>,
-  enabled: boolean,
-): OverlayReach | undefined => {
-  const [reach, setReach] = useState<OverlayReach>();
-  useEffect(() => {
-    const left = leftRef.current;
-    const right = rightRef.current;
-    const container = left?.parentElement;
-    if (!enabled || !left || !right || !container) {
-      return;
-    }
-    const measure = () => {
-      const box = container.getBoundingClientRect();
-      const next = {
-        left: Math.round(left.getBoundingClientRect().right - box.left),
-        right: Math.round(box.right - right.getBoundingClientRect().left),
-      };
-      setReach((current) =>
-        current?.left === next.left && current.right === next.right
-          ? current
-          : next,
-      );
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") {
-      return;
-    }
-    const observer = new ResizeObserver(measure);
-    for (const element of [left, right, container]) {
-      observer.observe(element);
-    }
-    return () => observer.disconnect();
-  }, [leftRef, rightRef, enabled]);
-  return enabled ? reach : undefined;
-};
-
-/** This radio first, then the most recently heard. */
-const orderForList = (
-  rows: readonly NodeRow[],
-  collator: Intl.Collator,
-): NodeRow[] => {
-  const sorted = sortNodeRows(
-    rows,
-    { key: "lastHeard", direction: "desc" },
-    collator,
-  );
-  return [
-    ...sorted.filter((row) => row.isSelf),
-    ...sorted.filter((row) => !row.isSelf),
-  ];
-};
-
 const MapPage = () => {
   const { t } = useTranslation("map");
+  const { theme } = useTheme();
+  const { toast } = useToast();
   const isMobile = useIsMobile();
+  const client = useActiveClient();
+  const connected = client !== undefined;
   const { rows, sources, myNodeNum, now } = useNodeRows();
   const labels = useNodeLabels(now);
-  const collator = useCollator();
   const { default: mapRef } = useMap();
-  const listRef = useRef<HTMLElement>(null);
-  const layersRef = useRef<HTMLDivElement>(null);
-  const overlayReach = useOverlayReach(listRef, layersRef, !isMobile);
-  const fitPadding = useMemo(
-    () => (isMobile ? MOBILE_FIT_PADDING : desktopFitPadding(overlayReach)),
-    [isMobile, overlayReach],
-  );
-  const { focusLngLat, fitToNodes } = useMapFitting(mapRef, fitPadding);
-  const { nodeFilter, defaultFilterValues, isFilterDirty } = useFilterNode();
 
-  // Where to open: a /map/$long/$lat/$zoom link, else the last view, else fit.
-  const routeParams = useParams({ strict: false });
-  const routeView = viewFromRouteParams(routeParams);
-  // A string, so effects follow the link itself, not the params object.
-  const routeKey = routeView
-    ? `${routeView.longitude},${routeView.latitude},${routeView.zoom}`
-    : "";
-  const [initialView] = useState(() =>
-    pickInitialView(routeView, readSavedView()),
-  );
-  const fitPhase = useRef<FitPhase>(initialFitPhase(initialView));
-  const [mapLoaded, setMapLoaded] = useState(false);
-  // Only the label threshold matters to pins, so they skip zoom changes.
-  const [zoomedIn, setZoomedIn] = useState(
-    initialView.kind !== "fitNodes" && pinLabelsAtZoom(initialView.view.zoom),
-  );
+  const { focusLngLat } = useMapFitting(mapRef, MOBILE_FIT_PADDING);
 
-  const [filterState, setFilterState] = useState<FilterState>(
-    () => defaultFilterValues,
-  );
-  const deferredFilterState = useDeferredValue(filterState);
-  const filtersDirty = isFilterDirty(filterState);
-  const [search, setSearch] = useState("");
-  const deferredSearch = useDeferredValue(search);
-  // undefined: nothing picked yet (a link's target applies); null: cleared.
-  const [picked, setPicked] = useState<number | null | undefined>();
-  // The link the current selection follows; a new link resets the pick so
-  // its target node is selected (state adjusted during render, not in an
-  // effect).
-  const [pickedForRoute, setPickedForRoute] = useState(routeKey);
-  if (pickedForRoute !== routeKey) {
-    setPickedForRoute(routeKey);
-    setPicked(undefined);
-  }
-  const [expandedCluster, setExpandedCluster] = useState<string | undefined>();
-  const [popupState, setPopupState] = useState<PopupState | undefined>();
-  const mapLayers = useAppStore((s) => s.mapLayers);
-  const setMapLayers = useAppStore((s) => s.setMapLayers);
-  const { visibility, heatmapMode } = mapLayers;
-  const setHeatmapMode = (mode: HeatmapMode) =>
-    setMapLayers({ ...mapLayers, heatmapMode: mode });
-  const [snrHover, setSnrHover] = useState<SNRTooltipProps>();
-  const [listOpen, setListOpen] = useState(false);
+  // Persistent session state: survives switching between Map, Nodes, Messages, etc.
+  const { networkMode, layerMode, vectorArchive, rasterArchive, glyphsUrl } =
+    useOfflineMapStore();
 
-  // Nodes with a position that pass the advanced filters.
+  const [loadMenuOpen, setLoadMenuOpen] = useState(false);
+  const [loadingFile, setLoadingFile] = useState(false);
+  const [notice, setNotice] = useState<{
+    text: string;
+    isError?: boolean;
+  } | null>(null);
+
+  // Browser / phone GPS state
+  const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
+  const [locating, setLocating] = useState(false);
+  const mbtilesInputRef = useRef<HTMLInputElement>(null);
+
   const filteredNodes = useMemo(
-    () =>
-      sources.filter(
-        (node) =>
-          hasPos(node.position) && nodeFilter(node, deferredFilterState),
-      ),
-    [sources, nodeFilter, deferredFilterState],
+    () => sources.filter((node) => hasPos(node.position)),
+    [sources],
   );
   const myNode = useMemo(
     () => sources.find((node) => node.num === myNodeNum),
@@ -255,9 +156,254 @@ const MapPage = () => {
     const nums = new Set(filteredNodes.map((node) => node.num));
     return rows.filter((row) => nums.has(row.num) && row.lngLat);
   }, [rows, filteredNodes]);
-  // A "Show on map" link selects the node at its point until the user picks.
+
+  const myRow = myNodeNum === undefined ? undefined : rowsByNum.get(myNodeNum);
+  const myLng = myRow?.lngLat?.[0];
+  const myLat = myRow?.lngLat?.[1];
+
+  // Explicit /map/$long/$lat/$zoom links keep their target; otherwise start
+  // directly on the connected node's coordinates on every visit to /map.
+  const routeParams = useParams({ strict: false });
+  const routeView = viewFromRouteParams(routeParams);
   const routeLng = routeView?.longitude;
   const routeLat = routeView?.latitude;
+  const routeZoom = routeView?.zoom;
+  const routeKey =
+    routeLng !== undefined && routeLat !== undefined && routeZoom !== undefined
+      ? `${routeLng},${routeLat},${routeZoom}`
+      : "";
+  const hasRouteView = routeKey.length > 0;
+
+  const [initialView] = useState<MapView | undefined>(() =>
+    routeView
+      ? routeView
+      : myLng !== undefined && myLat !== undefined
+        ? { longitude: myLng, latitude: myLat, zoom: NODE_FOCUS_ZOOM }
+        : undefined,
+  );
+  // Track centering per MapLibre map instance so switching pages always re-centers.
+  const centeredForMapRef = useRef<unknown>(null);
+  const userMovedRef = useRef(false);
+  const [mapLoaded, setMapLoaded] = useState(false);
+  const [zoomedIn, setZoomedIn] = useState(
+    routeZoom !== undefined ? pinLabelsAtZoom(routeZoom) : true,
+  );
+
+  // Register protocol and probe optional local glyphs once; never dispose loaded
+  // offline archives on unmount so they stay ready when switching pages.
+  useEffect(() => {
+    ensureMbtilesProtocol();
+    ensureOfflineGlyphsProbed();
+  }, []);
+
+  // Center on my node immediately once this visit's map instance and coordinates exist.
+  useEffect(() => {
+    const map = mapRef?.getMap();
+    if (!map || userMovedRef.current || centeredForMapRef.current === map) {
+      return;
+    }
+    if (hasRouteView) {
+      centeredForMapRef.current = map;
+      return;
+    }
+    if (myLng === undefined || myLat === undefined) {
+      return;
+    }
+    centeredForMapRef.current = map;
+    map.jumpTo({
+      center: [myLng, myLat],
+      zoom: NODE_FOCUS_ZOOM,
+    });
+  }, [mapRef, mapLoaded, hasRouteView, myLng, myLat]);
+
+  const showNotice = useCallback(
+    (text: string, isError = false) => {
+      setNotice({ text, isError });
+      toast({
+        title: isError ? "Map error" : "Map updated",
+        description: text,
+      });
+    },
+    [toast],
+  );
+
+  useEffect(() => {
+    if (!notice || notice.isError) return;
+    const id = globalThis.setTimeout(() => setNotice(null), 5000);
+    return () => globalThis.clearTimeout(id);
+  }, [notice]);
+
+  const fitToMeta = useCallback(
+    (meta: MbtilesMetadata) => {
+      const map = mapRef?.getMap();
+      if (!map) return;
+      userMovedRef.current = true;
+      centeredForMapRef.current = map;
+
+      if (meta.bounds) {
+        const [w, s, e, n] = meta.bounds;
+        const isWorld = e - w > 300 && n - s > 140;
+        if (!isWorld) {
+          map.fitBounds(
+            [
+              [w, s],
+              [e, n],
+            ],
+            {
+              padding: isMobile ? 36 : 64,
+              maxZoom: meta.maxzoom ?? 16,
+              duration: 700,
+            },
+          );
+          return;
+        }
+      }
+      if (meta.center) {
+        const [lng, lat, zoom] = meta.center;
+        map.flyTo({ center: [lng, lat], zoom, duration: 700 });
+      }
+    },
+    [mapRef, isMobile],
+  );
+
+  const handleMbtilesChange = useCallback(
+    async (event: ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) return;
+
+      setLoadingFile(true);
+      setLoadMenuOpen(false);
+      try {
+        const reader = await MbtilesReader.open(file);
+        const kind = reader.metadata.kind;
+        const archive: LoadedArchive = {
+          fileName: file.name,
+          meta: reader.metadata,
+          reader,
+          version: Date.now(),
+        };
+
+        setOfflineArchive(kind, archive);
+        showNotice(
+          kind === "vector"
+            ? `Loaded street map: ${file.name}`
+            : `Loaded satellite map: ${file.name}`,
+        );
+        fitToMeta(reader.metadata);
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Could not read .mbtiles file.";
+        log.error("failed to open mbtiles", { error: message });
+        showNotice(message, true);
+      } finally {
+        setLoadingFile(false);
+      }
+    },
+    [fitToMeta, showNotice],
+  );
+
+  const activeStyle = useMemo<string | StyleSpecification>(() => {
+    if (networkMode === "online") {
+      return layerMode === "satellite"
+        ? ONLINE_SATELLITE_STYLE
+        : ONLINE_STREET_STYLE;
+    }
+    if (layerMode === "satellite") {
+      return rasterArchive
+        ? buildOfflineRasterStyle(rasterArchive.meta, rasterArchive.version)
+        : buildBlankStyle(theme === "dark");
+    }
+    return vectorArchive
+      ? buildOfflineVectorStyle(
+          vectorArchive.meta,
+          vectorArchive.version,
+          theme === "dark",
+          glyphsUrl,
+        )
+      : buildBlankStyle(theme === "dark");
+  }, [networkMode, layerMode, rasterArchive, vectorArchive, theme, glyphsUrl]);
+
+  const offlineMissingState = useMemo(() => {
+    if (networkMode !== "offline") return null;
+    if (layerMode === "satellite" && !rasterArchive) {
+      return {
+        message: "No offline satellite .mbtiles loaded",
+        actionLabel: "Load .mbtiles",
+        onAction: () => mbtilesInputRef.current?.click(),
+      };
+    }
+    if (layerMode === "street" && !vectorArchive) {
+      return {
+        message: "No offline street vector .mbtiles loaded",
+        actionLabel: "Load .mbtiles",
+        onAction: () => mbtilesInputRef.current?.click(),
+      };
+    }
+    return null;
+  }, [networkMode, layerMode, rasterArchive, vectorArchive]);
+
+  const handleLocateMe = useCallback(() => {
+    if (!("geolocation" in navigator)) {
+      showNotice("Geolocation is not supported on this browser.", true);
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocating(false);
+        const next: UserLocation = {
+          lng: position.coords.longitude,
+          lat: position.coords.latitude,
+          accuracy: position.coords.accuracy,
+        };
+        setUserLocation(next);
+        const map = mapRef?.getMap();
+        userMovedRef.current = true;
+        centeredForMapRef.current = map ?? null;
+        if (map) {
+          map.flyTo({
+            center: [next.lng, next.lat],
+            zoom: Math.max(map.getZoom(), 15),
+            duration: 800,
+          });
+        }
+        setNotice(null);
+      },
+      (err) => {
+        setLocating(false);
+        let msg = "Unable to determine your location.";
+        if (err.code === err.PERMISSION_DENIED) {
+          msg =
+            "Location permission denied. Allow location access in browser settings.";
+        } else if (err.code === err.POSITION_UNAVAILABLE) {
+          msg = "Location signal is currently unavailable.";
+        } else if (err.code === err.TIMEOUT) {
+          msg = "Location request timed out. Try again.";
+        }
+        showNotice(msg, true);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 10000,
+      },
+    );
+  }, [mapRef, showNotice]);
+
+  // Nodes & layer state
+  const [picked, setPicked] = useState<number | null | undefined>();
+  const [pickedForRoute, setPickedForRoute] = useState(routeKey);
+  if (pickedForRoute !== routeKey) {
+    setPickedForRoute(routeKey);
+    setPicked(undefined);
+  }
+  const [expandedCluster, setExpandedCluster] = useState<string | undefined>();
+  const [popupState, setPopupState] = useState<PopupState | undefined>();
+  const mapLayers = useAppStore((s) => s.mapLayers);
+  const { visibility, heatmapMode } = mapLayers;
+  const [snrHover, setSnrHover] = useState<SNRTooltipProps>();
+
   const routeTargetNum = useMemo(
     () =>
       routeLng === undefined || routeLat === undefined
@@ -267,22 +413,7 @@ const MapPage = () => {
   );
   const selectedNum =
     picked === undefined ? routeTargetNum : (picked ?? undefined);
-  const listRows = useMemo(
-    () =>
-      orderForList(
-        placedRows.filter((row) => matchesNodeSearch(row, deferredSearch)),
-        collator,
-      ),
-    [placedRows, deferredSearch, collator],
-  );
-  // Pins not matching the list search are faded rather than hidden.
-  const matchingNums = useMemo(
-    () =>
-      deferredSearch.trim() === ""
-        ? undefined
-        : new Set(listRows.map((row) => row.num)),
-    [listRows, deferredSearch],
-  );
+
   const pinModel = useMemo(
     () =>
       derivePins(visibility.nodeMarkers ? placedRows : [], {
@@ -301,107 +432,64 @@ const MapPage = () => {
 
   const selectedRow =
     selectedNum === undefined ? undefined : rowsByNum.get(selectedNum);
-
-  const actions = useNodeActions(selectedRow);
   const selectedNode = useMemo(
     () => filteredNodes.find((node) => node.num === selectedNum),
     [filteredNodes, selectedNum],
   );
-  // The selected node's precision circle shows even with the layer off.
   const selectedPrecision = useMemo(
     () => (selectedNode ? generatePrecisionCircles([selectedNode]) : undefined),
     [selectedNode],
   );
-  const myRow = myNodeNum === undefined ? undefined : rowsByNum.get(myNodeNum);
-  const myLngLat = myRow?.lngLat;
 
-  // A link followed while the map is open (e.g. "Show on map" from the
-  // node card) moves the camera; the first one is the initial view.
   const lastRouteKey = useRef(routeKey);
   useEffect(() => {
-    if (!mapRef || !routeView || lastRouteKey.current === routeKey) {
+    if (
+      !mapRef ||
+      routeLng === undefined ||
+      routeLat === undefined ||
+      routeZoom === undefined ||
+      lastRouteKey.current === routeKey
+    ) {
       return;
     }
     lastRouteKey.current = routeKey;
+    centeredForMapRef.current = mapRef.getMap();
     mapRef.easeTo({
-      center: [routeView.longitude, routeView.latitude],
-      zoom: routeView.zoom,
+      center: [routeLng, routeLat],
+      zoom: routeZoom,
     });
-  }, [mapRef, routeKey, routeView]);
+  }, [mapRef, routeKey, routeLng, routeLat, routeZoom]);
 
-  // With no view to restore, fit once the map and the nodes are both ready,
-  // and once more if that first fit only saw a single node.
-  useEffect(() => {
-    if (!mapLoaded) {
-      return;
+  const handleMoveEnd = useCallback((event: ViewStateChangeEvent) => {
+    setZoomedIn(pinLabelsAtZoom(event.viewState.zoom));
+    if (event.originalEvent !== undefined) {
+      userMovedRef.current = true;
+      centeredForMapRef.current = event.target;
     }
-    const step = nextFitStep(fitPhase.current, filteredNodes.length);
-    fitPhase.current = step.phase;
-    if (step.fit) {
-      fitToNodes(filteredNodes, myNode?.position);
-    }
-  }, [mapLoaded, filteredNodes, fitToNodes, myNode?.position]);
-
-  const handleMoveEnd = useCallback(
-    (event: ViewStateChangeEvent) => {
-      const { longitude, latitude, zoom: nextZoom } = event.viewState;
-      setZoomedIn(pinLabelsAtZoom(nextZoom));
-      // Fits, link targets and resizes have no originating input event.
-      const userInitiated = event.originalEvent !== undefined;
-      if (userInitiated) {
-        // The user has picked a view; stop fitting to nodes.
-        fitPhase.current = "done";
-      }
-      if (
-        !shouldPersistMove({
-          userInitiated,
-          initialViewApplied: mapLoaded,
-        })
-      ) {
-        return;
-      }
-      try {
-        globalThis.localStorage?.setItem(
-          MAP_VIEW_STORAGE_KEY,
-          serializeMapView({ longitude, latitude, zoom: nextZoom }),
-        );
-      } catch (error) {
-        log.warn("failed to persist map view", { error: String(error) });
-      }
-    },
-    [mapLoaded],
-  );
+  }, []);
 
   const selectNode = useCallback(
     (num: number) => {
-      setPicked(num);
-      setListOpen(false);
-      const lngLat = rowsByNum.get(num)?.lngLat;
-      if (lngLat) {
-        focusLngLat(lngLat);
+      const row = rowsByNum.get(num);
+      if (row?.lngLat) {
+        userMovedRef.current = true;
+        centeredForMapRef.current = mapRef?.getMap() ?? null;
+        focusLngLat(row.lngLat);
       }
+      // Open the Message / Emergency wipe popup only for other nodes.
+      if (!row || row.isSelf) {
+        setPicked(null);
+        return;
+      }
+      setPicked(num);
     },
-    [rowsByNum, focusLngLat],
+    [rowsByNum, focusLngLat, mapRef],
   );
 
-  // Closing the card returns focus to the node's list item, else the map.
   const closeCard = useCallback(() => {
-    const num = selectedNum;
     setPicked(null);
-    requestAnimationFrame(() => {
-      const item =
-        num === undefined
-          ? null
-          : listRef.current?.querySelector<HTMLElement>(
-              `[data-node-num="${num}"]`,
-            );
-      if (item) {
-        item.focus();
-      } else {
-        mapRef?.getCanvas().focus();
-      }
-    });
-  }, [selectedNum, mapRef]);
+    requestAnimationFrame(() => mapRef?.getCanvas().focus());
+  }, [mapRef]);
 
   const onMapClick = useCallback(() => {
     setExpandedCluster(undefined);
@@ -448,73 +536,25 @@ const MapPage = () => {
     [heatmapLayerId, rowsByNum, labels.notAvailable],
   );
 
-  const toggle = (key: MapLayerKey) =>
-    setMapLayers({ ...mapLayers, visibility: toggleLayer(visibility, key) });
-
   const map = mapRef?.getMap();
   const controls = (
     <MapControls
-      onCenter={myLngLat ? () => focusLngLat(myLngLat) : undefined}
       onZoomIn={() => map?.zoomIn()}
       onZoomOut={() => map?.zoomOut()}
+      onLocate={handleLocateMe}
+      locating={locating}
     />
   );
 
-  const layers = (
-    <LayersControl
-      visibility={visibility}
-      onToggle={toggle}
-      heatmapMode={heatmapMode}
-      onHeatmapModeChange={setHeatmapMode}
-    />
-  );
-
-  const filters = (
-    <FilterControl
-      filterState={filterState}
-      defaultFilterValues={defaultFilterValues}
-      setFilterState={setFilterState}
-      isDirty={filtersDirty}
-      parameters={{
-        popoverContentProps: { side: "bottom", align: "end", sideOffset: 8 },
-        popoverTriggerClassName: [
-          "relative flex size-[38px] shrink-0 items-center justify-center rounded-control border border-input pointer-coarse:touch-target",
-          "bg-app text-muted hover:bg-raised hover:text-primary active:bg-raised",
-          "dark:bg-app dark:text-muted hover:dark:bg-raised hover:dark:text-primary dark:active:bg-raised",
-          "focus-visible:outline-2 focus-visible:outline-focus",
-          filtersDirty
-            ? "border-accent bg-accent-tint text-accent dark:bg-accent-tint dark:text-accent hover:bg-accent-tint hover:dark:bg-accent-tint"
-            : "",
-        ].join(" "),
-        triggerIcon: <FunnelIcon aria-hidden="true" className="size-4" />,
-      }}
-    />
-  );
-
-  const nodeList = (
-    <MapNodeList
-      rows={listRows}
-      total={placedRows.length}
-      search={search}
-      onSearchChange={setSearch}
-      selectedNum={selectedNum}
-      onSelect={selectNode}
-      labels={labels}
-      tools={filters}
-      showHeading={false}
-      className="h-full"
-    />
-  );
-
-  const selectedCard = selectedRow ? (
-    <SelectedNodeCard
-      row={selectedRow}
-      labels={labels}
-      actions={actions}
-      onClose={closeCard}
-      className={isMobile ? "w-auto" : undefined}
-    />
-  ) : null;
+  const selectedCard =
+    selectedRow && !selectedRow.isSelf ? (
+      <UnitActionPopup
+        key={selectedRow.num}
+        row={selectedRow}
+        connected={connected}
+        onClose={closeCard}
+      />
+    ) : null;
 
   const selectedPin = pinModel.pins.find((pin) => pin.isSelected);
   const title = t("navigation.map", { ns: "ui" });
@@ -523,96 +563,225 @@ const MapPage = () => {
     <ShellPage label={title} noPadding>
       <h1 className="sr-only">{title}</h1>
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        {isMobile ? (
-          <>
-            <div className="absolute top-3 left-3 z-10 flex gap-2">
-              <Drawer open={listOpen} onOpenChange={setListOpen}>
-                <DrawerTrigger asChild>
-                  <Button
-                    variant="secondary"
-                    size="touch"
-                    className="border border-control bg-surface shadow-floating"
-                    icon={<ListIcon aria-hidden="true" className="size-4" />}
-                  >
-                    {t("page.showNodes")}
-                  </Button>
-                </DrawerTrigger>
-                <DrawerContent className="h-[70dvh] border-subtle bg-surface pb-[env(safe-area-inset-bottom)] text-primary">
-                  <DrawerTitle className="sr-only">
-                    {t("page.nodeListLabel")}
-                  </DrawerTitle>
-                  <DrawerDescription className="sr-only">
-                    {t("page.nodesWithPosition", { count: placedRows.length })}
-                  </DrawerDescription>
-                  {nodeList}
-                </DrawerContent>
-              </Drawer>
-            </div>
-            <div className="absolute top-3 right-3 z-10">
-              <Popover>
-                <PopoverTrigger asChild>
-                  <IconButton
-                    aria-label={t("layers.open")}
-                    size="touch"
-                    className="border border-control bg-surface text-primary shadow-floating"
-                    icon={<LayersIcon className="size-5" />}
-                  />
-                </PopoverTrigger>
-                <PopoverContent
-                  align="end"
-                  className="border-0 bg-transparent p-0 shadow-none"
-                  style={{ width: MAP_LAYERS_PANEL_WIDTH }}
+        <input
+          ref={mbtilesInputRef}
+          type="file"
+          className="hidden"
+          onChange={(e) => void handleMbtilesChange(e)}
+        />
+
+        {/* Top-right controls: Online/Offline + Street/Satellite + Load Map */}
+        <div className="absolute top-3 right-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-end gap-1.5">
+          <div
+            role="group"
+            aria-label="Map mode"
+            className="flex items-center rounded-lg border border-control bg-surface/95 p-0.5 shadow-floating backdrop-blur-sm"
+          >
+            <button
+              type="button"
+              aria-pressed={networkMode === "online"}
+              onClick={() => setOfflineMapNetworkMode("online")}
+              className={cn(
+                "flex min-h-[34px] items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors",
+                networkMode === "online"
+                  ? "bg-accent text-on-accent"
+                  : "text-secondary hover:bg-raised hover:text-primary",
+              )}
+            >
+              <WifiIcon className="size-3.5" aria-hidden="true" />
+              <span>Online</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={networkMode === "offline"}
+              onClick={() => setOfflineMapNetworkMode("offline")}
+              className={cn(
+                "flex min-h-[34px] items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors",
+                networkMode === "offline"
+                  ? "bg-accent text-on-accent"
+                  : "text-secondary hover:bg-raised hover:text-primary",
+              )}
+            >
+              <WifiOffIcon className="size-3.5" aria-hidden="true" />
+              <span>Offline</span>
+            </button>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Map layer"
+            className="flex items-center rounded-lg border border-control bg-surface/95 p-0.5 shadow-floating backdrop-blur-sm"
+          >
+            <button
+              type="button"
+              aria-pressed={layerMode === "street"}
+              onClick={() => setOfflineMapLayerMode("street")}
+              className={cn(
+                "flex min-h-[34px] items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors",
+                layerMode === "street"
+                  ? "bg-accent text-on-accent"
+                  : "text-secondary hover:bg-raised hover:text-primary",
+              )}
+            >
+              <MapIcon className="size-3.5" aria-hidden="true" />
+              <span>Street</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={layerMode === "satellite"}
+              onClick={() => setOfflineMapLayerMode("satellite")}
+              className={cn(
+                "flex min-h-[34px] items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors",
+                layerMode === "satellite"
+                  ? "bg-accent text-on-accent"
+                  : "text-secondary hover:bg-raised hover:text-primary",
+              )}
+            >
+              <GlobeIcon className="size-3.5" aria-hidden="true" />
+              <span>Satellite</span>
+            </button>
+          </div>
+
+          <Popover open={loadMenuOpen} onOpenChange={setLoadMenuOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={loadingFile}
+                className="min-h-[38px] border border-control bg-surface/95 px-3 text-xs font-semibold shadow-floating backdrop-blur-sm hover:bg-raised"
+                icon={
+                  loadingFile ? (
+                    <RotateCwIcon
+                      className="size-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <UploadIcon className="size-3.5" aria-hidden="true" />
+                  )
+                }
+              >
+                {loadingFile ? "Loading..." : "Load Map"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              sideOffset={6}
+              className="w-[min(290px,calc(100vw-1.5rem))] rounded-panel border border-control bg-surface p-3 text-primary shadow-dialog"
+            >
+              <div className="flex flex-col gap-2.5">
+                <div className="text-xs font-semibold tracking-wide text-muted uppercase">
+                  Offline Map Files
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="w-full justify-start"
+                  icon={<DatabaseIcon className="size-4" aria-hidden="true" />}
+                  onClick={() => mbtilesInputRef.current?.click()}
                 >
-                  {layers}
-                </PopoverContent>
-              </Popover>
-            </div>
-            <div className="absolute right-3 bottom-20 z-10">{controls}</div>
-            {selectedCard ? (
-              <div className="absolute inset-x-3 bottom-3 z-10 mr-14">
-                {selectedCard}
+                  Load .mbtiles map
+                </Button>
+
+                <div className="mt-1 flex flex-col gap-1.5 border-t border-subtle pt-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-muted">
+                      Street:{" "}
+                      <span className="text-primary">
+                        {vectorArchive ? vectorArchive.fileName : "Not loaded"}
+                      </span>
+                    </span>
+                    {vectorArchive ? (
+                      <button
+                        type="button"
+                        aria-label="Unload street map"
+                        onClick={() => clearOfflineArchive("vector")}
+                        className="rounded p-0.5 text-muted hover:bg-raised hover:text-primary"
+                      >
+                        <XIcon className="size-3.5" />
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-muted">
+                      Satellite:{" "}
+                      <span className="text-primary">
+                        {rasterArchive ? rasterArchive.fileName : "Not loaded"}
+                      </span>
+                    </span>
+                    {rasterArchive ? (
+                      <button
+                        type="button"
+                        aria-label="Unload satellite map"
+                        onClick={() => clearOfflineArchive("raster")}
+                        className="rounded p-0.5 text-muted hover:bg-raised hover:text-primary"
+                      >
+                        <XIcon className="size-3.5" />
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+                <p className="text-[11px] leading-snug text-muted">
+                  Loaded maps stay active while you switch pages. Files stay
+                  strictly on your device and stream via disk slices.
+                </p>
               </div>
-            ) : null}
-          </>
-        ) : (
-          <>
-            {/* Panel sizes come from the constants the fit padding uses. */}
-            <section
-              ref={listRef}
-              aria-label={t("page.nodeListLabel")}
-              className="absolute z-10 flex flex-col overflow-hidden rounded-panel border border-control bg-surface shadow-dialog"
-              style={{
-                top: MAP_OVERLAY_INSET,
-                bottom: MAP_OVERLAY_INSET,
-                left: MAP_OVERLAY_INSET,
-                width: MAP_NODE_PANEL_WIDTH,
-              }}
+            </PopoverContent>
+          </Popover>
+        </div>
+
+        {/* Inline notice pill */}
+        {notice ? (
+          <div
+            role="status"
+            className={cn(
+              "absolute top-20 right-3 left-3 z-20 mx-auto flex max-w-md items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs shadow-floating md:top-16 md:right-3 md:left-auto md:mx-0",
+              notice.isError
+                ? "border-danger bg-surface text-danger"
+                : "border-control bg-surface/95 text-primary backdrop-blur-sm",
+            )}
+          >
+            <span className="min-w-0 leading-snug">{notice.text}</span>
+            <button
+              type="button"
+              aria-label="Dismiss notice"
+              onClick={() => setNotice(null)}
+              className="shrink-0 rounded p-0.5 text-muted hover:bg-raised hover:text-primary"
             >
-              {nodeList}
-            </section>
-            <div
-              ref={layersRef}
-              className="absolute z-10"
-              style={{
-                top: MAP_OVERLAY_INSET,
-                right: MAP_OVERLAY_INSET,
-                width: MAP_LAYERS_PANEL_WIDTH,
-              }}
-            >
-              {layers}
+              <XIcon className="size-3.5" />
+            </button>
+          </div>
+        ) : null}
+
+        {/* Empty-offline helper chip */}
+        {offlineMissingState ? (
+          <div className="pointer-events-none absolute inset-x-3 bottom-24 z-10 flex justify-center md:bottom-8">
+            <div className="pointer-events-auto flex max-w-md flex-wrap items-center justify-center gap-2.5 rounded-panel border border-control bg-surface/95 px-4 py-3 text-center text-xs text-primary shadow-dialog backdrop-blur-sm">
+              <span className="text-secondary">
+                {offlineMissingState.message}
+              </span>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<UploadIcon className="size-3.5" aria-hidden="true" />}
+                onClick={offlineMissingState.onAction}
+              >
+                {offlineMissingState.actionLabel}
+              </Button>
             </div>
-            <div
-              className="absolute bottom-20 z-10"
-              style={{ right: MAP_OVERLAY_INSET }}
-            >
-              {controls}
-            </div>
-          </>
-        )}
+          </div>
+        ) : null}
+
+        {/* Bottom-right controls: +, -, My Location */}
+        <div className="absolute right-3 bottom-20 z-10">{controls}</div>
+
+        {/* Mobile bottom-docked popup for other nodes */}
+        {isMobile && selectedCard ? (
+          <div className="absolute inset-x-3 bottom-3 z-30">{selectedCard}</div>
+        ) : null}
+
         <MeshMap
-          initialView={
-            initialView.kind === "fitNodes" ? undefined : initialView.view
-          }
+          mapStyle={activeStyle}
+          initialView={initialView}
           onLoad={() => setMapLoaded(true)}
           onMoveEnd={handleMoveEnd}
           onMouseMove={onMouseMove}
@@ -655,20 +824,36 @@ const MapPage = () => {
             stacks={pinModel.stacks}
             rowsByNum={rowsByNum}
             zoomedIn={zoomedIn}
-            matchingNums={matchingNums}
             onSelect={selectNode}
             onExpandStack={setExpandedCluster}
           />
+          {userLocation ? (
+            <Marker
+              longitude={userLocation.lng}
+              latitude={userLocation.lat}
+              anchor="center"
+              style={{ zIndex: 5 }}
+            >
+              <div
+                aria-label="Your current location"
+                title={`Accuracy: ~${Math.round(userLocation.accuracy)} m`}
+                className="relative flex size-6 items-center justify-center"
+              >
+                <span className="absolute size-6 animate-ping rounded-full bg-blue-500/40" />
+                <span className="relative size-3.5 rounded-full border-2 border-white bg-blue-500 shadow-md" />
+              </div>
+            </Marker>
+          ) : null}
           {!isMobile && selectedCard && selectedRow?.lngLat ? (
             <Marker
               longitude={selectedRow.lngLat[0]}
               latitude={selectedRow.lngLat[1]}
               anchor="top-left"
               offset={[
-                (selectedPin?.offsetPx[0] ?? 0) + 24,
-                (selectedPin?.offsetPx[1] ?? 0) + 24,
+                (selectedPin?.offsetPx[0] ?? 0) + 26,
+                (selectedPin?.offsetPx[1] ?? 0) - 18,
               ]}
-              style={{ zIndex: 4 }}
+              style={{ zIndex: 10 }}
               onClick={(event) => event.originalEvent.stopPropagation()}
             >
               {selectedCard}

@@ -27,7 +27,7 @@ try {
 }
 
 const CONTENT_SECURITY_POLICY =
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdn-cookieyes.com; style-src 'self' 'unsafe-inline' data: https://rsms.me https://cdn.jsdelivr.net; img-src 'self' data:; font-src 'self' data: https://rsms.me https://cdn.jsdelivr.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self';";
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdn-cookieyes.com; style-src 'self' 'unsafe-inline' data: https://rsms.me https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; font-src 'self' data: https://rsms.me https://cdn.jsdelivr.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self';";
 
 /** Sets the page title and, when given a client ID, adds the CookieYes banner. */
 function indexHtml(options: {
@@ -66,7 +66,9 @@ export default defineConfig(({ mode }) => {
   const useHTTPS = env.VITE_USE_HTTPS === "true";
 
   return {
-    base: mode === "production" ? "/stan-desktop/" : "/",
+    base:
+      process.env.VITE_BASE_PATH ||
+      (mode === "production" ? "/stan-desktop/" : "/"),
     plugins: [
       react(),
       tailwindcss(),
@@ -80,7 +82,7 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     optimizeDeps: {
-      include: ["react/jsx-runtime"],
+      include: ["react/jsx-runtime", "maplibre-gl"],
     },
     define: {
       "import.meta.env.VITE_COMMIT_HASH": JSON.stringify(hash),

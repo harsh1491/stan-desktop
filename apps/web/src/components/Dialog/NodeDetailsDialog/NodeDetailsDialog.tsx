@@ -358,16 +358,6 @@ export const NodeDetailsDialog = ({
                           )}
                         </td>
                       </tr>
-                      <tr>
-                        <td>{t("nodeDetails.hardware")}</td>
-                        <td>
-                          {(
-                            Protobuf.Mesh.HardwareModel[
-                              node.user?.hwModel ?? 0
-                            ] ?? t("unknown.shortName")
-                          ).replace(/_/g, " ")}
-                        </td>
-                      </tr>
                       {node.status && (
                         <tr>
                           <td>{t("nodeDetails.statusMessage")}</td>

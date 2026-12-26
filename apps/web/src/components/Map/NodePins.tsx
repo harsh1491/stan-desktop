@@ -1,25 +1,14 @@
-import { NodeAvatar } from "@components/UI/NodeAvatar.tsx";
-import {
-  type MapPin,
-  type MapStack,
-  type PinTone,
-  showPinLabel,
-} from "@core/nodes/mapPins.ts";
+import type { MapPin, MapStack } from "@core/nodes/mapPins.ts";
 import type { NodeRow } from "@core/nodes/nodeRow.ts";
 import { cn } from "@core/utils/cn.ts";
-import { StarIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Marker, type MarkerEvent } from "react-map-gl/maplibre";
 
-const toneRing: Record<PinTone, string> = {
-  selected: "border-accent",
-  self: "border-device-avatar",
-  default: "border-control",
-};
-
-/** Border (2px) + padding (3px) + half the xs avatar's 52px width. */
-const AVATAR_CENTER_PX = 31;
+const BASE_URL = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+const SOLDIER_ICON_SRC = `${BASE_URL}soldier.png`;
 
 /** Stops a marker click reaching the map, whose click clears the selection. */
 const swallow = (event: MarkerEvent<MouseEvent>) => {
@@ -34,13 +23,8 @@ interface PinProps {
   dx: number;
   dy: number;
   name: string;
-  initials: string;
-  isFavorite: boolean;
-  hasAdminAccess: boolean;
   isSelf: boolean;
   isSelected: boolean;
-  tone: PinTone;
-  withLabel: boolean;
   /** Not matching the list search: drawn faded. */
   dimmed: boolean;
   onSelect: (num: number) => void;
@@ -53,24 +37,21 @@ const Pin = memo(function Pin({
   dx,
   dy,
   name,
-  initials,
-  isFavorite,
-  hasAdminAccess,
   isSelf,
   isSelected,
-  tone,
-  withLabel,
   dimmed,
   onSelect,
 }: PinProps) {
+  const ringBorder = isSelf ? "border-[#16d416]" : "border-[#2b7fff]";
+
   return (
     <Marker
       longitude={lng}
       latitude={lat}
-      // Left-anchored so the avatar, not the whole pill, sits on the point
-      // whether or not the name is showing.
-      anchor="left"
-      offset={[dx - AVATAR_CENTER_PX, dy]}
+      // Center-anchored on the circle itself; the floating label is absolute so
+      // it never shifts the badge off the node's coordinate at any zoom level.
+      anchor="center"
+      offset={[dx, dy]}
       style={{ zIndex: isSelected ? 2 : isSelf ? 1 : 0 }}
       onClick={(event) => {
         swallow(event);
@@ -84,31 +65,27 @@ const Pin = memo(function Pin({
         aria-label={name}
         aria-pressed={isSelected}
         className={cn(
-          // Squircle ring concentric with the avatar: its 8px corner plus the
-          // 3px padding and 2px border.
-          "relative flex cursor-pointer items-center gap-1.5 rounded-avatar border-2 bg-surface p-[3px] [--avatar-r:13px] pointer-coarse:touch-target text-meta font-medium text-primary shadow-floating transition-opacity",
-          withLabel && "pr-2.5",
+          "relative flex size-11 cursor-pointer items-center justify-center rounded-full border-[3px] bg-white p-1 shadow-[0_2px_8px_rgba(0,0,0,0.55)] transition-transform",
+          ringBorder,
+          isSelected && "scale-110 ring-2 ring-white/90",
           dimmed && "opacity-40",
-          toneRing[tone],
         )}
       >
-        <NodeAvatar
-          initials={initials}
-          tone={isSelf ? { kind: "device" } : { kind: "node", nodeNum: num }}
-          size="xs"
-          adminAccess={hasAdminAccess}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute bottom-full left-1/2 mb-1.5 max-w-[200px] -translate-x-1/2 truncate whitespace-nowrap rounded-full border-[1.5px] bg-black px-2.5 py-0.5 text-[12px] leading-tight font-bold text-white shadow-md",
+            ringBorder,
+          )}
         >
-          {isFavorite ? (
-            <span className="absolute -top-1 -right-1 flex size-3.5 items-center justify-center rounded-full bg-surface text-warning">
-              <StarIcon aria-hidden="true" className="size-2.5 fill-current" />
-            </span>
-          ) : null}
-        </NodeAvatar>
-        {withLabel ? (
-          <span aria-hidden="true" className="max-w-40 truncate">
-            {name}
-          </span>
-        ) : null}
+          {name}
+        </span>
+        <img
+          src={SOLDIER_ICON_SRC}
+          alt=""
+          draggable={false}
+          className="pointer-events-none size-full object-contain select-none"
+        />
       </button>
     </Marker>
   );
@@ -169,7 +146,7 @@ export interface NodePinsProps {
   pins: readonly MapPin[];
   stacks: readonly MapStack[];
   rowsByNum: ReadonlyMap<number, NodeRow>;
-  /** Past the zoom where every pin shows its name. */
+  /** Retained for caller compatibility; long-name pills are always visible. */
   zoomedIn: boolean;
   /** Nodes matching the list search; others are faded. All when undefined. */
   matchingNums?: ReadonlySet<number>;
@@ -178,17 +155,12 @@ export interface NodePinsProps {
 }
 
 /**
- * Avatar pins for nodes with a position, and "+N" badges on stacks.
- *
- * DOM markers keep pins as real buttons with the avatar styling. They stay
- * smooth up to roughly `DOM_PIN_SOFT_LIMIT` (300) pins; a node DB much
- * larger than that would call for a GeoJSON symbol layer instead.
+ * Soldier icon pins for nodes with a position, and "+N" badges on stacks.
  */
 export const NodePins = ({
   pins,
   stacks,
   rowsByNum,
-  zoomedIn,
   matchingNums,
   onSelect,
   onExpandStack,
@@ -211,13 +183,8 @@ export const NodePins = ({
             dx={pin.offsetPx[0]}
             dy={pin.offsetPx[1]}
             name={row.name}
-            initials={row.initials}
-            isFavorite={row.isFavorite}
-            hasAdminAccess={row.hasAdminAccess}
             isSelf={pin.isSelf}
             isSelected={pin.isSelected}
-            tone={pin.tone}
-            withLabel={showPinLabel(pin, zoomedIn)}
             dimmed={matchingNums !== undefined && !matchingNums.has(pin.num)}
             onSelect={select}
           />

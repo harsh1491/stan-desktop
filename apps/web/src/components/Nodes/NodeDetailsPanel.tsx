@@ -416,10 +416,6 @@ export const NodeDetailsPanel = ({
             value={row.role ?? labels.notAvailable}
           />
           <KeyValue
-            label={t("column.hardware")}
-            value={row.hardware ?? labels.notAvailable}
-          />
-          <KeyValue
             label={t("column.lastHeard")}
             value={labels.lastHeard(row)}
           />

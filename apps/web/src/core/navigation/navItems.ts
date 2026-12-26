@@ -23,13 +23,14 @@ export const navPaths = {
 export type NavPath = (typeof navPaths)[NavDestination];
 
 /** Destinations above the rail spacer. Settings sits at the bottom. */
-export const railPrimaryDestinations =
-  [] as const satisfies readonly NavDestination[];
+export const railPrimaryDestinations = [
+  "messages",
+  "nodes",
+  "map",
+] as const satisfies readonly NavDestination[];
 
 /** Mobile bottom tabs, in order. */
-export const tabBarDestinations = [
-  "settings",
-] as const satisfies readonly NavDestination[];
+export const tabBarDestinations = navDestinations;
 
 /** True when `pathname` is the destination's root or anything below it. */
 export const isInDestination = (

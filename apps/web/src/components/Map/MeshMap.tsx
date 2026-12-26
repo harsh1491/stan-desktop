@@ -1,15 +1,12 @@
 import { useIsMobile } from "@core/hooks/useIsMobile.ts";
 import { useTheme } from "@core/hooks/useTheme.ts";
+import { ONLINE_STREET_STYLE } from "@core/map/mbtilesProtocol.ts";
 import { Button } from "@components/UI/Button.tsx";
 import { EmptyState } from "@components/UI/EmptyState.tsx";
 import { createLogger } from "@core/log.ts";
 import { isMapLoadFailure, type MapView } from "@core/nodes/mapView.ts";
 import { MapPinOffIcon, RotateCwIcon } from "lucide-react";
-// maplibre derives its worker's URL from its own module URL, which points
-// into Vite's pre-bundled deps (dev) or a hashed chunk (build) where no
-// worker file exists. Without a worker, GeoJSON sources never load and the
-// map's `load` event never fires. Importing it as a Vite worker URL serves
-// it from the dev server and emits it as its own file in builds.
+import type { StyleSpecification } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,9 +18,6 @@ import MapGl, {
   ScaleControl,
 } from "react-map-gl/maplibre";
 
-const MAP_STYLE =
-  "https://raw.githubusercontent.com/hc-oss/maplibre-gl-styles/master/styles/osm-mapnik/v8/default.json";
-
 const log = createLogger("MeshMap");
 
 const WORLD_VIEW: MapView = { longitude: 0, latitude: 35, zoom: 1.8 };
@@ -31,6 +25,7 @@ const WORLD_VIEW: MapView = { longitude: 0, latitude: 35, zoom: 1.8 };
 export interface MeshMapProps {
   children?: ReactNode;
   initialView?: MapView;
+  mapStyle?: string | StyleSpecification;
   onLoad?: () => void;
   onMoveEnd?: (event: ViewStateChangeEvent) => void;
   onMouseMove?: (event: MapLayerMouseEvent) => void;
@@ -67,14 +62,10 @@ export const MapLoadError = ({ onReload }: { onReload: () => void }) => {
   );
 };
 
-/**
- * The maplibre map with the app's tiles, locale strings, attribution and
- * scale. Zoom buttons are drawn by the page as overlay controls, so the
- * built-in navigation control is left out.
- */
 export const MeshMap = ({
   children,
   initialView,
+  mapStyle = ONLINE_STREET_STYLE,
   onLoad,
   onMoveEnd,
   onMouseMove,
@@ -124,7 +115,7 @@ export const MeshMap = ({
 
   return (
     <MapGl
-      mapStyle={MAP_STYLE}
+      mapStyle={mapStyle}
       workerUrl={maplibreWorkerUrl}
       attributionControl={false}
       renderWorldCopies={false}
@@ -132,7 +123,6 @@ export const MeshMap = ({
       dragRotate={false}
       touchZoomRotate={isMobile}
       initialViewState={initialView ?? WORLD_VIEW}
-      // OSM tiles have no dark style; dim them a touch in the dark theme.
       style={{
         width: "100%",
         height: "100%",
@@ -146,7 +136,6 @@ export const MeshMap = ({
       onMouseMove={onMouseMove}
       onClick={onClick}
     >
-      {/* Bottom-right, clear of the node list panel that covers the left. */}
       <AttributionControl position="bottom-right" compact />
       <ScaleControl position="bottom-right" />
       {children}

@@ -1,6 +1,8 @@
 allowBuilds:
   "@tailwindcss/oxide": false
   "core-js": false
+  electron: true
+  electron-winstaller: true
   esbuild: false
 minimumReleaseAge: 0 # Disabled (temporarily?); pnpm 12 also enforces this against existing lockfile entries
 packages:

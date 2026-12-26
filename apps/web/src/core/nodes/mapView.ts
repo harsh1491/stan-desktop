@@ -26,7 +26,7 @@ export const isMapLoadFailure = (event: {
 }): boolean => event.target === null || event.target === undefined;
 
 /** Zoom used when jumping to one node ("Show on map"). */
-export const NODE_FOCUS_ZOOM = 14;
+export const NODE_FOCUS_ZOOM = 16;
 
 const mapViewSchema = z.object({
   longitude: z.number().min(-180).max(180),

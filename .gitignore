@@ -22,3 +22,9 @@ packages/protobufs/packages/ts/dist
 # Claude Code session state is local; settings.json is shared project config
 **/.claude/*
 !/.claude/settings.json
+
+# Local desktop builds and offline map archives
+apps/desktop/release/
+apps/desktop/web-dist/
+*.mbtiles
+*.pmtiles

@@ -24,6 +24,7 @@ import {
   MapPinnedIcon,
   MoreVerticalIcon,
   SettingsIcon,
+  ShieldAlertIcon,
   TrashIcon,
   WaypointsIcon,
 } from "lucide-react";
@@ -129,6 +130,8 @@ export interface ChatHeaderActionsProps {
   onShowOnMap?: () => void;
   onClearConversation: () => void;
   onDeleteAllMessages: () => void;
+  /** DM only: prompts and sends WIPE:!nodeid as a direct message. */
+  onEmergencyWipe?: () => void;
   onChannelSettings?: () => void;
   /** The message filter's entries for this conversation. */
   filter?: ChatHeaderFilterProps;
@@ -161,6 +164,7 @@ export const ChatHeaderActions = ({
   onShowOnMap,
   onClearConversation,
   onDeleteAllMessages,
+  onEmergencyWipe,
   onChannelSettings,
   filter,
 }: ChatHeaderActionsProps) => {
@@ -294,6 +298,19 @@ export const ChatHeaderActions = ({
             <TrashIcon aria-hidden="true" className={iconClass} />
             {t("header.deleteAll")}
           </DropdownMenuItem>
+          {dm && onEmergencyWipe ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                disabled={!connected}
+                onSelect={onEmergencyWipe}
+                className="gap-2 text-danger focus:text-danger"
+              >
+                <ShieldAlertIcon aria-hidden="true" className={iconClass} />
+                Emergency wipe
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

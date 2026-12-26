@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 const VERCEL_URL = "https://vercel.com/?utm_source=meshtastic&utm_campaign=oss";
-const LEGAL_URL = "https://meshtastic.org/docs/legal";
 
 const FooterLink = ({
   href,
@@ -41,8 +40,6 @@ export const ShellFooter = () => {
       </span>
       <Separator />
       <span>{t("shell.footer.trademark")}</span>
-      <Separator />
-      <FooterLink href={LEGAL_URL}>{t("shell.footer.legal")}</FooterLink>
     </footer>
   );
 };

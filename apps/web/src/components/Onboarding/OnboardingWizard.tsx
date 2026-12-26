@@ -514,12 +514,12 @@ export const OnboardingWizard = ({ onFinish }: OnboardingWizardProps) => {
         <span className="flex items-center gap-2.5 text-title font-bold">
           <span
             aria-hidden="true"
-            className="flex size-8 items-center justify-center rounded-lg bg-accent text-on-accent"
+            className="flex size-8 items-center justify-center rounded-lg border border-control bg-white p-1 shadow-xs"
           >
             <img
               src={`${import.meta.env.BASE_URL}logo.png`}
               alt=""
-              className="size-5 object-contain"
+              className="size-full object-contain"
             />
           </span>
           {t("frame.brand")}

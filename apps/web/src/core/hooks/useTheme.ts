@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ThemeName } from "@core/theme/tokens.ts";
 
 type Theme = ThemeName | "system";
@@ -22,7 +22,7 @@ const readStoredLook = (): LookName => {
   const stored = localStorage.getItem(LOOK_STORAGE_KEY);
   return stored === "tactical" || stored === "cobalt" || stored === "violet"
     ? stored
-    : "tactical";
+    : "violet";
 };
 
 /** Applies stored theme and Look & Feel preset before first paint. */
@@ -44,7 +44,7 @@ export function useTheme() {
     typeof window !== "undefined" ? getStoredPreference() : "dark",
   );
   const [look, setLookState] = useState<LookName>(() =>
-    typeof window !== "undefined" ? getStoredLook() : "tactical",
+    typeof window !== "undefined" ? getStoredLook() : "violet",
   );
 
   const theme = preference === "system" ? getSystemTheme() : preference;
