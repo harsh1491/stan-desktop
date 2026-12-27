@@ -1,4 +1,5 @@
 import { ConfirmDialog } from "@components/UI/ConfirmDialog.tsx";
+import { isZoneCommandText } from "@core/map/tacticalZones.ts";
 import { useToast } from "@core/hooks/useToast.ts";
 import { useDraft, useMessagingActions, useThread } from "@core/kmp/hooks";
 import {
@@ -114,9 +115,13 @@ export const ConversationThread = ({
   }, [draft.text]);
 
   const isDm = conversation.kind === "direct";
+  const visibleMessages = useMemo(
+    () => messages.filter((entry) => !isZoneCommandText(entry.message.text)),
+    [messages],
+  );
   const entries = useMemo(
-    () => buildTimeline(messages, traceroutes),
-    [messages, traceroutes],
+    () => buildTimeline(visibleMessages, traceroutes),
+    [visibleMessages, traceroutes],
   );
   // The dialog follows the live message, so its status updates in place.
   const details = useMemo(

@@ -162,7 +162,15 @@ interface FormHandle {
   markSaved: () => void;
 }
 
-const REMOTE_SECTIONS = SETTINGS_SECTIONS.filter((section) =>
+const HIDDEN_SECTION_IDS: ReadonlySet<SettingsSectionId> = new Set([
+  "backup",
+  "firmware",
+]);
+const VISIBLE_SECTIONS = SETTINGS_SECTIONS.filter(
+  (section) =>
+    !HIDDEN_SECTION_IDS.has(section.id) && section.group !== "information",
+);
+const REMOTE_SECTIONS = VISIBLE_SECTIONS.filter((section) =>
   REMOTE_SECTION_IDS.has(section.id),
 );
 
@@ -178,7 +186,7 @@ const SettingsScreen = () => {
   const localDevice = useDevice();
   const sections: readonly SettingsSectionDef[] = remote
     ? REMOTE_SECTIONS
-    : SETTINGS_SECTIONS;
+    : VISIBLE_SECTIONS;
   const editor = useConfigEditor();
   const editorDirty = useSignal(editor?.isDirty ?? NO_FLAG);
   const dirtyRadio = useSignal(editor?.dirtyRadioSections ?? NO_STRINGS);

@@ -9,7 +9,7 @@ import {
 } from "@components/UI/Tooltip.tsx";
 import type { LastConversation } from "@core/navigation/lastConversation.ts";
 import { Link } from "@tanstack/react-router";
-import { CommandIcon, CookieIcon } from "lucide-react";
+import { CookieIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { DeviceMenu } from "./DeviceMenu.tsx";
@@ -48,7 +48,7 @@ export interface AppRailProps {
   device: DeviceSummary;
   /** The radio's last conversation, which Messages reopens. */
   lastConversation?: LastConversation;
-  onOpenCommandMenu: () => void;
+  onOpenCommandMenu?: () => void;
   /** Shown only when the cookie consent banner is part of the build. */
   onOpenCookieConsent?: () => void;
 }
@@ -60,7 +60,6 @@ export const AppRail = ({
   nodeCount,
   device,
   lastConversation,
-  onOpenCommandMenu,
   onOpenCookieConsent,
 }: AppRailProps) => {
   const { t } = useTranslation("ui");
@@ -159,6 +158,7 @@ export const AppRail = ({
         </Tooltip>
         <div aria-hidden="true" className="my-1.5 h-px w-8 bg-raised" />
         {railPrimaryDestinations.map(navLink)}
+        {navLink("settings")}
         <div className="flex-1" />
         {onOpenCookieConsent ? (
           <RailTooltip label={t("shell.cookieSettings")}>
@@ -171,16 +171,6 @@ export const AppRail = ({
             />
           </RailTooltip>
         ) : null}
-        <RailTooltip label={t("shell.commandMenu")}>
-          <IconButton
-            aria-label={t("shell.commandMenu")}
-            variant="rail"
-            size="rail"
-            icon={<CommandIcon className="size-[22px]" />}
-            onClick={onOpenCommandMenu}
-          />
-        </RailTooltip>
-        {navLink("settings")}
       </nav>
     </TooltipProvider>
   );

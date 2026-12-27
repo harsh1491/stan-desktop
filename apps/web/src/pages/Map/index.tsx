@@ -2,6 +2,12 @@ import { MapControls } from "@components/Map/MapControls.tsx";
 import { MeshMap } from "@components/Map/MeshMap.tsx";
 import { NodePins } from "@components/Map/NodePins.tsx";
 import { UnitActionPopup } from "@components/Map/UnitActionPopup.tsx";
+import { ZoneColorPicker } from "@components/Map/ZoneColorPicker.tsx";
+import {
+  ZoneControls,
+  type ZoneToolMode,
+} from "@components/Map/ZoneControls.tsx";
+import { type DraftZone, ZonesLayer } from "@components/Map/ZonesLayer.tsx";
 import { NodeResponseDialogs } from "@components/Nodes/NodeResponseDialogs.tsx";
 import { useNodeLabels } from "@components/Nodes/useNodeLabels.ts";
 import { useNodeRows } from "@components/Nodes/useNodeRows.ts";
@@ -20,6 +26,7 @@ import { WaypointLayer } from "@components/PageComponents/Map/Layers/WaypointLay
 import type { PopupState } from "@components/PageComponents/Map/Popups/PopupWrapper.tsx";
 import { ShellPage } from "@components/Shell/ShellPage.tsx";
 import { Button } from "@components/UI/Button.tsx";
+import { ConfirmDialog } from "@components/UI/ConfirmDialog.tsx";
 import {
   Popover,
   PopoverContent,
@@ -29,7 +36,11 @@ import { useIsMobile } from "@core/hooks/useIsMobile.ts";
 import { useMapFitting } from "@core/hooks/useMapFitting.ts";
 import { useTheme } from "@core/hooks/useTheme.ts";
 import { useToast } from "@core/hooks/useToast.ts";
-import { useActiveClient } from "@core/kmp/hooks";
+import {
+  useActiveClient,
+  useMessagingActions,
+  useThread,
+} from "@core/kmp/hooks";
 import { createLogger } from "@core/log.ts";
 import {
   buildBlankStyle,
@@ -53,6 +64,20 @@ import {
   useOfflineMapStore,
 } from "@core/map/offlineMapStore.ts";
 import {
+  deriveZonesFromMessages,
+  findZoneAtPoint,
+  formatCoord,
+  formatRadius,
+  formatZoneCommand,
+  formatZoneDeleteCommand,
+  haversineMeters,
+  MAX_ZONE_RADIUS_METERS,
+  MIN_ZONE_RADIUS_METERS,
+  type TacticalZone,
+  ZONE_STYLES,
+  type ZoneColorCode,
+} from "@core/map/tacticalZones.ts";
+import {
   derivePins,
   nodeAtLngLat,
   pinLabelsAtZoom,
@@ -63,10 +88,13 @@ import {
   NODE_FOCUS_ZOOM,
   viewFromRouteParams,
 } from "@core/nodes/mapView.ts";
+import { Types } from "@core/protobuf.ts";
+import type { ConversationKey } from "@core/storage/types.ts";
 import { useAppStore } from "@core/stores";
 import { cn } from "@core/utils/cn.ts";
 import { hasPos } from "@core/utils/geo.ts";
 import { useParams } from "@tanstack/react-router";
+import { Result } from "better-result";
 import {
   DatabaseIcon,
   GlobeIcon,
@@ -80,6 +108,7 @@ import {
 import type { StyleSpecification } from "maplibre-gl";
 import {
   type ChangeEvent,
+  type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
   useId,
@@ -96,6 +125,11 @@ import {
 } from "react-map-gl/maplibre";
 
 const log = createLogger("MapPage");
+
+const PRIMARY_CHANNEL_KEY: ConversationKey = {
+  kind: "channel",
+  channel: Types.ChannelNumber.Primary,
+};
 
 interface UserLocation {
   lng: number;
@@ -118,6 +152,9 @@ const MapPage = () => {
   const isMobile = useIsMobile();
   const client = useActiveClient();
   const connected = client !== undefined;
+  const actions = useMessagingActions();
+  const { messages: primaryMessages, loadOlder: loadOlderPrimary } =
+    useThread(PRIMARY_CHANNEL_KEY);
   const { rows, sources, myNodeNum, now } = useNodeRows();
   const labels = useNodeLabels(now);
   const { default: mapRef } = useMap();
@@ -139,6 +176,60 @@ const MapPage = () => {
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [locating, setLocating] = useState(false);
   const mbtilesInputRef = useRef<HTMLInputElement>(null);
+
+  // Tactical zone drawing / deletion state
+  const [zoneMode, setZoneMode] = useState<ZoneToolMode>("idle");
+  const [draftZone, setDraftZone] = useState<DraftZone | null>(null);
+  const [pendingZone, setPendingZone] = useState<DraftZone | null>(null);
+  const [pendingDeleteZone, setPendingDeleteZone] =
+    useState<TacticalZone | null>(null);
+  const [sendingZone, setSendingZone] = useState(false);
+  const activePointerIdRef = useRef<number | null>(null);
+  const drawCenterRef = useRef<{ lat: number; lon: number } | null>(null);
+  const loadedZonesClientRef = useRef<unknown>(null);
+
+  // Load older Primary channel messages once per connection so existing zones appear
+  useEffect(() => {
+    if (!client || loadedZonesClientRef.current === client) return;
+    loadedZonesClientRef.current = client;
+    void loadOlderPrimary(200);
+  }, [client, loadOlderPrimary]);
+
+  const zoneSourceMessages = useMemo(
+    () =>
+      primaryMessages.map((entry) => ({
+        id: entry.message.id,
+        from:
+          entry.outgoing && myNodeNum !== undefined
+            ? myNodeNum
+            : entry.message.from,
+        text: entry.message.text,
+        timeMs: entry.message.rxTime.getTime(),
+      })),
+    [primaryMessages, myNodeNum],
+  );
+
+  const zones = useMemo(
+    () => deriveZonesFromMessages(zoneSourceMessages, myNodeNum),
+    [zoneSourceMessages, myNodeNum],
+  );
+
+  // Escape cancels zone drawing, color picker, or delete mode
+  useEffect(() => {
+    if (zoneMode === "idle" && !pendingZone && !pendingDeleteZone) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        activePointerIdRef.current = null;
+        drawCenterRef.current = null;
+        setDraftZone(null);
+        setPendingZone(null);
+        setPendingDeleteZone(null);
+        setZoneMode("idle");
+      }
+    };
+    globalThis.addEventListener("keydown", onKeyDown);
+    return () => globalThis.removeEventListener("keydown", onKeyDown);
+  }, [zoneMode, pendingZone, pendingDeleteZone]);
 
   const filteredNodes = useMemo(
     () => sources.filter((node) => hasPos(node.position)),
@@ -404,6 +495,221 @@ const MapPage = () => {
   const { visibility, heatmapMode } = mapLayers;
   const [snrHover, setSnrHover] = useState<SNRTooltipProps>();
 
+  const cancelZoneTools = useCallback(() => {
+    activePointerIdRef.current = null;
+    drawCenterRef.current = null;
+    setDraftZone(null);
+    setPendingZone(null);
+    setPendingDeleteZone(null);
+    setZoneMode("idle");
+  }, []);
+
+  const handleToggleDraw = useCallback(() => {
+    activePointerIdRef.current = null;
+    drawCenterRef.current = null;
+    setDraftZone(null);
+    setPendingZone(null);
+    setPendingDeleteZone(null);
+    setPicked(null);
+    setExpandedCluster(undefined);
+    setZoneMode((current) => (current === "draw" ? "idle" : "draw"));
+  }, []);
+
+  const handleToggleDelete = useCallback(() => {
+    activePointerIdRef.current = null;
+    drawCenterRef.current = null;
+    setDraftZone(null);
+    setPendingZone(null);
+    setPendingDeleteZone(null);
+    setPicked(null);
+    setExpandedCluster(undefined);
+    setZoneMode((current) => (current === "delete" ? "idle" : "delete"));
+  }, []);
+
+  const unprojectOverlayPoint = useCallback(
+    (
+      event: ReactPointerEvent<HTMLDivElement>,
+    ): { lat: number; lon: number } | null => {
+      const map = mapRef?.getMap();
+      if (!map) return null;
+      const rect = event.currentTarget.getBoundingClientRect();
+      const lngLat = map.unproject([
+        event.clientX - rect.left,
+        event.clientY - rect.top,
+      ]);
+      return { lat: lngLat.lat, lon: lngLat.lng };
+    },
+    [mapRef],
+  );
+
+  const handleDrawPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (drawCenterRef.current) return;
+      const point = unprojectOverlayPoint(event);
+      if (!point) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      activePointerIdRef.current = event.pointerId;
+      drawCenterRef.current = point;
+      userMovedRef.current = true;
+      centeredForMapRef.current = mapRef?.getMap() ?? null;
+      setDraftZone({ lat: point.lat, lon: point.lon, radius: 0 });
+    },
+    [mapRef, unprojectOverlayPoint],
+  );
+
+  const handleDrawPointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (
+        activePointerIdRef.current !== event.pointerId ||
+        !drawCenterRef.current
+      ) {
+        return;
+      }
+      const point = unprojectOverlayPoint(event);
+      if (!point) return;
+      const center = drawCenterRef.current;
+      const radius = Math.min(
+        MAX_ZONE_RADIUS_METERS,
+        haversineMeters(center.lat, center.lon, point.lat, point.lon),
+      );
+      setDraftZone({ lat: center.lat, lon: center.lon, radius });
+    },
+    [unprojectOverlayPoint],
+  );
+
+  const handleDrawPointerUp = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (
+        activePointerIdRef.current !== event.pointerId ||
+        !drawCenterRef.current
+      ) {
+        return;
+      }
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      const center = drawCenterRef.current;
+      const point = unprojectOverlayPoint(event);
+      const radius = point
+        ? Math.min(
+            MAX_ZONE_RADIUS_METERS,
+            haversineMeters(center.lat, center.lon, point.lat, point.lon),
+          )
+        : (draftZone?.radius ?? 0);
+
+      activePointerIdRef.current = null;
+      drawCenterRef.current = null;
+      setDraftZone(null);
+
+      if (radius < MIN_ZONE_RADIUS_METERS) {
+        toast({
+          title: "Zone too small",
+          description: "Touch and drag outward to set the zone radius.",
+        });
+        return;
+      }
+
+      setPendingZone({ lat: center.lat, lon: center.lon, radius });
+    },
+    [draftZone?.radius, toast, unprojectOverlayPoint],
+  );
+
+  const handleDrawPointerCancel = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (activePointerIdRef.current !== event.pointerId) return;
+      activePointerIdRef.current = null;
+      drawCenterRef.current = null;
+      setDraftZone(null);
+    },
+    [],
+  );
+
+  const handleSelectZoneColor = useCallback(
+    async (color: ZoneColorCode) => {
+      if (!pendingZone || sendingZone) return;
+      if (!connected) {
+        toast({
+          title: "Radio not connected",
+          description: "Connect a radio to create and broadcast zones.",
+        });
+        return;
+      }
+
+      const cmd = formatZoneCommand(
+        pendingZone.lat,
+        pendingZone.lon,
+        pendingZone.radius,
+        color,
+        Date.now(),
+      );
+      setSendingZone(true);
+      try {
+        const result = await actions.sendText({
+          text: cmd,
+          destination: "broadcast",
+          channel: Types.ChannelNumber.Primary,
+        });
+        if (Result.isError(result)) {
+          toast({
+            title: "Zone broadcast failed",
+            description: `Could not broadcast ${cmd}.`,
+          });
+          return;
+        }
+        toast({
+          title: "Zone created",
+          description: `Broadcasted ${cmd}`,
+        });
+        cancelZoneTools();
+      } finally {
+        setSendingZone(false);
+      }
+    },
+    [actions, cancelZoneTools, connected, pendingZone, sendingZone, toast],
+  );
+
+  const handleDeleteZone = useCallback(
+    async (zone: TacticalZone) => {
+      if (sendingZone) return;
+      if (!connected) {
+        toast({
+          title: "Radio not connected",
+          description: "Connect a radio to delete zones across the mesh.",
+        });
+        return;
+      }
+
+      const cmd = formatZoneDeleteCommand(zone.lat, zone.lon);
+      setSendingZone(true);
+      try {
+        const result = await actions.sendText({
+          text: cmd,
+          destination: "broadcast",
+          channel: Types.ChannelNumber.Primary,
+        });
+        if (Result.isError(result)) {
+          toast({
+            title: "Zone delete failed",
+            description: `Could not broadcast ${cmd}.`,
+          });
+          return;
+        }
+        toast({
+          title: "Zone deleted",
+          description: `Broadcasted ${cmd}`,
+        });
+        setZoneMode("idle");
+      } finally {
+        setSendingZone(false);
+      }
+    },
+    [actions, connected, sendingZone, toast],
+  );
+
   const routeTargetNum = useMemo(
     () =>
       routeLng === undefined || routeLat === undefined
@@ -470,20 +776,21 @@ const MapPage = () => {
 
   const selectNode = useCallback(
     (num: number) => {
+      if (zoneMode !== "idle") return;
       const row = rowsByNum.get(num);
       if (row?.lngLat) {
         userMovedRef.current = true;
         centeredForMapRef.current = mapRef?.getMap() ?? null;
         focusLngLat(row.lngLat);
       }
-      // Open the Message / Emergency wipe popup only for other nodes.
+      // Open the Message / Interrogate / Emergency wipe popup only for other nodes.
       if (!row || row.isSelf) {
         setPicked(null);
         return;
       }
       setPicked(num);
     },
-    [rowsByNum, focusLngLat, mapRef],
+    [rowsByNum, focusLngLat, mapRef, zoneMode],
   );
 
   const closeCard = useCallback(() => {
@@ -491,14 +798,41 @@ const MapPage = () => {
     requestAnimationFrame(() => mapRef?.getCanvas().focus());
   }, [mapRef]);
 
-  const onMapClick = useCallback(() => {
-    setExpandedCluster(undefined);
-    setPicked(null);
-  }, []);
+  const onMapClick = useCallback(
+    (event: MapLayerMouseEvent) => {
+      if (zoneMode === "delete") {
+        const target = findZoneAtPoint(
+          zones,
+          event.lngLat.lat,
+          event.lngLat.lng,
+        );
+        if (!target) {
+          toast({
+            title: "No zone found",
+            description: "Tap inside a zone you created to delete it.",
+          });
+          return;
+        }
+        if (!target.isOwn) {
+          toast({
+            title: "Cannot delete received zone",
+            description: "Only the creator of this zone can delete it.",
+          });
+          return;
+        }
+        setPendingDeleteZone(target);
+        return;
+      }
+      setExpandedCluster(undefined);
+      setPicked(null);
+    },
+    [toast, zoneMode, zones],
+  );
 
   const snrLayerId = useId();
   const heatmapLayerId = useId();
   const precisionLayerId = useId();
+  const zonesLayerId = useId();
 
   const onMouseMove = useCallback(
     (event: MapLayerMouseEvent) => {
@@ -558,6 +892,8 @@ const MapPage = () => {
 
   const selectedPin = pinModel.pins.find((pin) => pin.isSelected);
   const title = t("navigation.map", { ns: "ui" });
+  const activePreview = pendingZone ?? draftZone;
+  const showDrawOverlay = zoneMode === "draw" && !pendingZone;
 
   return (
     <ShellPage label={title} noPadding>
@@ -729,6 +1065,38 @@ const MapPage = () => {
           </Popover>
         </div>
 
+        {/* Active zone mode hint pill */}
+        {zoneMode !== "idle" && !pendingZone ? (
+          <div
+            role="status"
+            className="absolute top-28 right-3 left-3 z-20 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border border-control bg-surface/95 px-3.5 py-1.5 text-xs font-medium text-primary shadow-floating backdrop-blur-sm md:top-3 md:right-auto md:left-3 md:mx-0"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-2 shrink-0 rounded-full",
+                zoneMode === "delete" ? "bg-danger" : "bg-[#22c55e]",
+              )}
+            />
+            <span>
+              {zoneMode === "delete"
+                ? "Tap inside your zone to delete it"
+                : draftZone
+                  ? `Release to choose color · Radius: ${formatRadius(draftZone.radius)}`
+                  : connected
+                    ? "Touch & drag on map to draw a zone"
+                    : "Drag to preview (connect radio to broadcast)"}
+            </span>
+            <button
+              type="button"
+              onClick={cancelZoneTools}
+              className="cursor-pointer rounded px-1.5 py-0.5 text-[11px] font-semibold text-muted hover:bg-raised hover:text-primary"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : null}
+
         {/* Inline notice pill */}
         {notice ? (
           <div
@@ -771,8 +1139,43 @@ const MapPage = () => {
           </div>
         ) : null}
 
+        {/* Bottom-left controls: Delete Zone (top), Make Zone (bottom) */}
+        <div className="absolute bottom-6 left-3 z-20">
+          <ZoneControls
+            mode={zoneMode}
+            onToggleDraw={handleToggleDraw}
+            onToggleDelete={handleToggleDelete}
+          />
+        </div>
+
         {/* Bottom-right controls: +, -, My Location */}
-        <div className="absolute right-3 bottom-20 z-10">{controls}</div>
+        <div className="absolute right-3 bottom-20 z-20">{controls}</div>
+
+        {/* Drag-to-draw touch/mouse overlay (pauses map panning while drawing) */}
+        {showDrawOverlay ? (
+          <div
+            aria-label="Drag to draw zone circle"
+            onPointerDown={handleDrawPointerDown}
+            onPointerMove={handleDrawPointerMove}
+            onPointerUp={handleDrawPointerUp}
+            onPointerCancel={handleDrawPointerCancel}
+            className="absolute inset-0 z-15 cursor-crosshair touch-none"
+          />
+        ) : null}
+
+        {/* Zone color picker shown after lifting finger / releasing mouse */}
+        {pendingZone ? (
+          <div className="pointer-events-none absolute inset-x-3 bottom-6 z-30 flex justify-center">
+            <div className="pointer-events-auto w-full max-w-sm">
+              <ZoneColorPicker
+                radiusMeters={pendingZone.radius}
+                sending={sendingZone}
+                onSelect={(color) => void handleSelectZoneColor(color)}
+                onCancel={cancelZoneTools}
+              />
+            </div>
+          </div>
+        ) : null}
 
         {/* Mobile bottom-docked popup for other nodes */}
         {isMobile && selectedCard ? (
@@ -812,6 +1215,7 @@ const MapPage = () => {
               isVisible
             />
           ) : null}
+          <ZonesLayer id={zonesLayerId} zones={zones} preview={activePreview} />
           <WaypointLayer
             mapRef={mapRef}
             myNode={myNode}
@@ -869,6 +1273,29 @@ const MapPage = () => {
           ) : null}
         </MeshMap>
       </div>
+      <ConfirmDialog
+        open={pendingDeleteZone !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingDeleteZone(null);
+          }
+        }}
+        title="Delete zone?"
+        description={
+          pendingDeleteZone
+            ? `Delete the ${ZONE_STYLES[pendingDeleteZone.color].label} zone (${formatRadius(pendingDeleteZone.radius)} at ${formatCoord(pendingDeleteZone.lat)}, ${formatCoord(pendingDeleteZone.lon)}) from your map and all nodes in the mesh?`
+            : ""
+        }
+        confirmLabel="Delete Zone"
+        tone="danger"
+        onConfirm={() => {
+          const target = pendingDeleteZone;
+          setPendingDeleteZone(null);
+          if (target) {
+            void handleDeleteZone(target);
+          }
+        }}
+      />
       <NodeResponseDialogs />
     </ShellPage>
   );
