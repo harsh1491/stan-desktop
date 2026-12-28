@@ -4,6 +4,7 @@ import { FirmwareUpdateNotifier } from "@components/FirmwareUpdate/FirmwareUpdat
 import { CommandPalette } from "@components/CommandPalette/index.tsx";
 import { ConnectingOverlay } from "@components/ConnectingOverlay.tsx";
 import { ConnectionsDrawer } from "@components/ConnectionsDrawer/ConnectionsDrawer.tsx";
+import { MissionRecorderDialogs } from "@components/MissionRecorder/MissionRecorderDialogs.tsx";
 import { NoRadioScreen } from "@components/NoRadio/NoRadioScreen.tsx";
 import { DialogManager } from "@components/Dialog/DialogManager.tsx";
 import { LockdownGate } from "@components/Dialog/LockdownDialog/LockdownDialog.tsx";
@@ -87,6 +88,7 @@ export function App() {
         {/* The Connections drawer overlays whatever page is showing. With no
             device the page says so and opens it on request. */}
         <ConnectionsDrawer />
+        <MissionRecorderDialogs />
         <div
           className={cn(
             "flex flex-col bg-background-primary text-text-primary",

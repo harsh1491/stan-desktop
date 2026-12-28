@@ -62,6 +62,7 @@ import { formatNodeId } from "@core/utils/nodeIdentity.ts";
 import type { SendHandleJs } from "@meshtastic/sdk-kmp";
 import { batch, computed, type Signal, signal } from "@preact/signals-core";
 import { Result } from "better-result";
+import { recordOutgoingText } from "@core/missionRecorder/missionPacketHooks.ts";
 import type { ChatFilter } from "./messageFilter.ts";
 import { BROADCAST_NUM } from "./packets.ts";
 import { type ReadonlySignal, toReadonly } from "./signals.ts";
@@ -893,6 +894,7 @@ export class ChatClient {
       );
     });
     this.persistAppend(message, target.key, false);
+    recordOutgoingText(message);
     this.replayEarlyAcks(handle.id);
 
     const outcome = await this.settle(handle);

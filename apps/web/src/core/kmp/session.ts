@@ -1,5 +1,10 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { createLogger } from "@core/log.ts";
+import {
+  recordIncomingPosition,
+  recordIncomingTelemetry,
+  recordIncomingText,
+} from "@core/missionRecorder/missionPacketHooks.ts";
 import { packetRelayNode } from "@core/messaging/relayNode.ts";
 import { Protobuf, Types } from "@core/protobuf.ts";
 import type {
@@ -541,6 +546,9 @@ export class MeshSession {
           // Tapback reactions are text packets too (Data.emoji set); the
           // chat client files them as reactions, and they aren't messages.
           const text = withData(meta, new TextDecoder().decode(data.payload));
+          if (!(meta.emoji && meta.replyId)) {
+            recordIncomingText(text);
+          }
           this.chat.receive(text);
           if (!(meta.emoji && meta.replyId)) {
             this.events.onMessagePacket.dispatch(text);
@@ -574,6 +582,7 @@ export class MeshSession {
             Protobuf.Mesh.PositionSchema,
             data.payload,
           );
+          recordIncomingPosition(meta, position);
           this.nodes.patch(meta.from, { position });
           this.events.onPositionPacket.dispatch(withData(meta, position));
           return;
@@ -594,6 +603,7 @@ export class MeshSession {
               deviceMetrics: telemetry.variant.value,
             });
           }
+          recordIncomingTelemetry(meta, telemetry);
           const reading = withData(meta, telemetry);
           this.telemetry.receive(reading);
           this.events.onTelemetryPacket.dispatch(reading);

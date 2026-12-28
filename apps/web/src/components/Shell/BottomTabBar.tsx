@@ -2,6 +2,7 @@ import { CountBadge } from "@components/UI/CountBadge.tsx";
 import { cn } from "@core/utils/cn.ts";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { MissionRecorderNavAction } from "@components/MissionRecorder/MissionRecorderNavAction.tsx";
 import { navIcons } from "./navIcons.ts";
 import { navLabelKeys } from "./shellLabels.ts";
 import {
@@ -29,7 +30,7 @@ export const BottomTabBar = ({ pathname, unreadCount }: BottomTabBarProps) => {
   return (
     <nav
       aria-label={t("shell.appNavigation")}
-      className="grid shrink-0 grid-cols-4 border-t border-subtle bg-app pb-[max(8px,env(safe-area-inset-bottom))]"
+      className="grid shrink-0 grid-cols-5 border-t border-subtle bg-app pb-[max(8px,env(safe-area-inset-bottom))]"
     >
       {tabBarDestinations.map((destination) => {
         const Icon = navIcons[destination];
@@ -61,6 +62,7 @@ export const BottomTabBar = ({ pathname, unreadCount }: BottomTabBarProps) => {
           </Link>
         );
       })}
+      <MissionRecorderNavAction layout="tabbar" />
     </nav>
   );
 };

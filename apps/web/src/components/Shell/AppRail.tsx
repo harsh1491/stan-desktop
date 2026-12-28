@@ -12,6 +12,7 @@ import { Link } from "@tanstack/react-router";
 import { CookieIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
+import { MissionRecorderNavAction } from "@components/MissionRecorder/MissionRecorderNavAction.tsx";
 import { DeviceMenu } from "./DeviceMenu.tsx";
 import {
   type DeviceSummary,
@@ -159,6 +160,7 @@ export const AppRail = ({
         <div aria-hidden="true" className="my-1.5 h-px w-8 bg-raised" />
         {railPrimaryDestinations.map(navLink)}
         {navLink("settings")}
+        <MissionRecorderNavAction layout="rail" />
         <div className="flex-1" />
         {onOpenCookieConsent ? (
           <RailTooltip label={t("shell.cookieSettings")}>
