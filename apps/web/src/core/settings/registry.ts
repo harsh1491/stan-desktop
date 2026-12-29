@@ -7,8 +7,10 @@ import type { ModuleConfigSection } from "@core/kmp/configEditor.ts";
  */
 
 export const SETTINGS_GROUP_IDS = [
+  "battlefield",
   "configuration",
   "backupRestore",
+  "radioConfig",
   "advanced",
   "app",
   "information",
@@ -17,6 +19,7 @@ export const SETTINGS_GROUP_IDS = [
 export type SettingsGroupId = (typeof SETTINGS_GROUP_IDS)[number];
 
 export const SETTINGS_SECTION_IDS = [
+  "battlefield",
   "user",
   "lora",
   "channels",
@@ -25,6 +28,7 @@ export const SETTINGS_SECTION_IDS = [
   "module",
   "administration",
   "backup",
+  "radio-config",
   "firmware",
   "clean-nodes",
   "debug",
@@ -76,6 +80,14 @@ export function firmwareFlasherUrl(hwModel?: number): string {
 }
 
 export const SETTINGS_SECTIONS = [
+  {
+    id: "battlefield",
+    group: "battlefield",
+    labelKey: "navigation.battlefield",
+    descriptionKey: "sections.battlefieldDescription",
+    scope: "browser",
+    stagesEdits: false,
+  },
   {
     id: "user",
     group: "configuration",
@@ -145,6 +157,14 @@ export const SETTINGS_SECTIONS = [
     labelKey: "navigation.deviceProfile",
     descriptionKey: "sections.backupDescription",
     scope: "radio",
+    stagesEdits: false,
+  },
+  {
+    id: "radio-config",
+    group: "radioConfig",
+    labelKey: "navigation.radioConfig",
+    descriptionKey: "sections.radioConfigDescription",
+    scope: "browser",
     stagesEdits: false,
   },
   {
@@ -248,8 +268,10 @@ export const REMOTE_HIDDEN_MODULES: ReadonlySet<ModuleConfigSection> = new Set([
 ]);
 
 export const GROUP_LABEL_KEYS = {
+  battlefield: "sidebar.battlefield",
   configuration: "sidebar.configuration",
   backupRestore: "sidebar.backupRestore",
+  radioConfig: "sidebar.radioConfig",
   advanced: "sidebar.advanced",
   app: "sidebar.app",
   information: "sidebar.information",

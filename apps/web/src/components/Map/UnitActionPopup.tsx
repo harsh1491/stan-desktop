@@ -1,5 +1,6 @@
 import { Button } from "@components/UI/Button.tsx";
 import { ConfirmDialog } from "@components/UI/ConfirmDialog.tsx";
+import { useAccessRole } from "@core/auth/accessStore.ts";
 import { useToast } from "@core/hooks/useToast.ts";
 import { useMessagingActions } from "@core/kmp/hooks";
 import type { NodeRow } from "@core/nodes/nodeRow.ts";
@@ -49,6 +50,7 @@ export const UnitActionPopup = ({
   connected,
   onClose,
 }: UnitActionPopupProps) => {
+  const isAdmin = useAccessRole() === "admin";
   const actions = useMessagingActions();
   const { toast } = useToast();
   const popupRef = useRef<HTMLDivElement>(null);
@@ -66,6 +68,12 @@ export const UnitActionPopup = ({
   const busy = sending || interrogateStep !== null;
   const nodeId = formatNodeId(row.num);
   const wipeCommand = `WIPE:${nodeId}`;
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setConfirmWipe(false);
+    }
+  }, [isAdmin]);
 
   // Track mount lifecycle safely across React StrictMode and cancel active
   // interrogation timers when the popup closes or switches nodes.
@@ -137,6 +145,7 @@ export const UnitActionPopup = ({
     options: { isWipe?: boolean; clearInput?: boolean; refocus?: boolean } = {},
   ) => {
     const { isWipe = false, clearInput = false, refocus = false } = options;
+    if (isWipe && !isAdmin) return;
     const trimmed = text.trim();
     if (!trimmed || !connected || busy) return;
 
@@ -391,37 +400,44 @@ export const UnitActionPopup = ({
               : "Interrogate"}
           </Button>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={!connected || busy}
-            className="w-full justify-center border border-danger/50 text-danger hover:bg-danger/10"
-            icon={<ShieldAlertIcon className="size-4" aria-hidden="true" />}
-            onClick={() => setConfirmWipe(true)}
-          >
-            Emergency wipe
-          </Button>
+          {isAdmin ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!connected || busy}
+              className="w-full justify-center border border-danger/50 text-danger hover:bg-danger/10"
+              icon={<ShieldAlertIcon className="size-4" aria-hidden="true" />}
+              onClick={() => setConfirmWipe(true)}
+            >
+              Emergency wipe
+            </Button>
+          ) : null}
 
           {!connected ? (
             <p className="m-0 text-center text-[11px] text-muted">
-              Connect a radio to send messages or wipe commands.
+              {isAdmin
+                ? "Connect a radio to send messages or wipe commands."
+                : "Connect a radio to send messages."}
             </p>
           ) : null}
         </div>
       </div>
 
-      <ConfirmDialog
-        open={confirmWipe}
-        onOpenChange={setConfirmWipe}
-        title="Emergency wipe?"
-        description={`Send "${wipeCommand}" as a direct message to ${row.name}?`}
-        confirmLabel="Send Wipe"
-        tone="danger"
-        onConfirm={() => {
-          setConfirmWipe(false);
-          void sendDirect(wipeCommand, { isWipe: true });
-        }}
-      />
+      {isAdmin ? (
+        <ConfirmDialog
+          open={isAdmin && confirmWipe}
+          onOpenChange={setConfirmWipe}
+          title="Emergency wipe?"
+          description={`Send "${wipeCommand}" as a direct message to ${row.name}?`}
+          confirmLabel="Send Wipe"
+          tone="danger"
+          onConfirm={() => {
+            setConfirmWipe(false);
+            if (!isAdmin) return;
+            void sendDirect(wipeCommand, { isWipe: true });
+          }}
+        />
+      ) : null}
     </>
   );
 };

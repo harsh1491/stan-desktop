@@ -36,7 +36,10 @@ import {
   sortNodeRows,
 } from "@core/nodes/nodeSort.ts";
 import { nextSortState } from "@core/nodes/sort.ts";
+import { useAccessRole } from "@core/auth/accessStore.ts";
 import { useAppStore } from "@core/stores";
+
+const NOOP_NODE = () => {};
 import { useNavigate } from "@tanstack/react-router";
 import { FunnelIcon, InfoIcon, UsersIcon } from "lucide-react";
 import {
@@ -53,6 +56,7 @@ const readBoolean = (value: string): boolean => value === "true";
 const NodesPage = (): JSX.Element => {
   const { t } = useTranslation("nodes");
   const isMobile = useIsMobile();
+  const isViewOnly = useAccessRole() === "view";
   const navigate = useNavigate();
   const { rows, sources, now } = useNodeRows();
   const labels = useNodeLabels(now);
@@ -161,22 +165,23 @@ const NodesPage = (): JSX.Element => {
 
   const title = t("navigation.nodes", { ns: "ui" });
 
-  const details = isMobile ? undefined : selectedRow ? (
-    <NodeDetailsPanel
-      row={selectedRow}
-      labels={labels}
-      actions={actions}
-      adminAccess={adminAccess}
-      hasError={errorNums.has(selectedRow.num)}
-    />
-  ) : (
-    <EmptyState
-      icon={<InfoIcon className="size-8" />}
-      title={t("details.label")}
-      description={t("page.selectPrompt")}
-      className="px-4 pt-16"
-    />
-  );
+  const details =
+    isMobile || isViewOnly ? undefined : selectedRow ? (
+      <NodeDetailsPanel
+        row={selectedRow}
+        labels={labels}
+        actions={actions}
+        adminAccess={adminAccess}
+        hasError={errorNums.has(selectedRow.num)}
+      />
+    ) : (
+      <EmptyState
+        icon={<InfoIcon className="size-8" />}
+        title={t("details.label")}
+        description={t("page.selectPrompt")}
+        className="px-4 pt-16"
+      />
+    );
 
   const moreFilters = (
     <FilterControl
@@ -222,8 +227,8 @@ const NodesPage = (): JSX.Element => {
     ) : isMobile ? (
       <NodeList
         rows={visibleRows}
-        selectedNum={selectedNum}
-        onSelect={selectNode}
+        selectedNum={isViewOnly ? undefined : selectedNum}
+        onSelect={isViewOnly ? NOOP_NODE : selectNode}
         labels={labels}
         label={t("page.tableLabel")}
         errorNums={errorNums}
@@ -239,13 +244,17 @@ const NodesPage = (): JSX.Element => {
             favoritesFirst: sort.favoritesFirst,
           })
         }
-        selectedNum={selectedNum}
-        onSelect={selectNode}
-        onMessage={messageNode}
+        selectedNum={isViewOnly ? undefined : selectedNum}
+        onSelect={isViewOnly ? NOOP_NODE : selectNode}
+        onMessage={isViewOnly ? NOOP_NODE : messageNode}
         labels={labels}
         errorNums={errorNums}
         label={t("page.tableLabel")}
-        className="flex-1 px-1 pb-3 md:px-3"
+        className={
+          isViewOnly
+            ? "flex-1 px-1 pb-3 md:px-3 [&_tbody]:pointer-events-none [&_tbody_tr]:cursor-default"
+            : "flex-1 px-1 pb-3 md:px-3"
+        }
       />
     );
 
@@ -264,7 +273,7 @@ const NodesPage = (): JSX.Element => {
           ? t("page.detailsShown", { name: selectedRow.name })
           : ""}
       </output>
-      {isMobile && selectedRow ? (
+      {isMobile && selectedRow && !isViewOnly ? (
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
           <NodeDetailsPanel
             row={selectedRow}
@@ -309,7 +318,11 @@ const NodesPage = (): JSX.Element => {
           </div>
           {isMobile || visibleRows.length === 0 ? (
             <div className="min-h-0 flex-1 overflow-auto px-1 pb-3 md:px-3">
-              {list}
+              {isMobile && isViewOnly && visibleRows.length > 0 ? (
+                <div className="pointer-events-none">{list}</div>
+              ) : (
+                list
+              )}
             </div>
           ) : (
             list

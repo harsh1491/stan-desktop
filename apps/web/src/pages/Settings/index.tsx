@@ -25,6 +25,7 @@ import { Button } from "@components/UI/Button.tsx";
 import { Callout } from "@components/UI/Callout.tsx";
 import { IconButton } from "@components/UI/IconButton.tsx";
 import { Spinner } from "@components/UI/Spinner.tsx";
+import { logoutAccess, useAccessRole } from "@core/auth/accessStore.ts";
 import { useIsMobile } from "@core/hooks/useIsMobile.ts";
 import { createLogger } from "@core/log.ts";
 import { cn } from "@core/utils/cn.ts";
@@ -66,6 +67,8 @@ import { filterGroups, groupBy } from "@core/settings/search.ts";
 import { About } from "@pages/Settings/About.tsx";
 import { Administration } from "@pages/Settings/Administration.tsx";
 import { AppSettings } from "@pages/Settings/AppSettings.tsx";
+import { BattlefieldConfig } from "@pages/Settings/BattlefieldConfig.tsx";
+import { RadioConfiguration } from "@pages/Settings/RadioConfiguration.tsx";
 import { BackupRestore } from "@pages/Settings/BackupRestore.tsx";
 import { CleanNodeDb } from "@pages/Settings/CleanNodeDb.tsx";
 import { DebugPanel } from "@pages/Settings/DebugPanel.tsx";
@@ -90,14 +93,17 @@ import {
   ArrowLeftIcon,
   BookOpenIcon,
   BugIcon,
+  CrosshairIcon,
   EraserIcon,
   FilterIcon,
   HardDriveUploadIcon,
   InfoIcon,
   LayersIcon,
   ListIcon,
+  LogOutIcon,
   type LucideIcon,
   PaletteIcon,
+  RadioIcon,
   RadioTowerIcon,
   RouterIcon,
   ShieldAlertIcon,
@@ -135,6 +141,7 @@ const log = createLogger("settings");
 
 /** Sidebar icon and page body of each section. */
 const SECTION_VIEWS = {
+  battlefield: { icon: CrosshairIcon, component: BattlefieldConfig },
   user: { icon: UserIcon, component: User },
   lora: { icon: RadioTowerIcon, component: LoRa },
   channels: { icon: ListIcon, component: Channels },
@@ -143,6 +150,7 @@ const SECTION_VIEWS = {
   module: { icon: LayersIcon, component: ModuleConfig },
   administration: { icon: ShieldAlertIcon, component: Administration },
   backup: { icon: ArchiveRestoreIcon, component: BackupRestore },
+  "radio-config": { icon: RadioIcon, component: RadioConfiguration },
   firmware: { icon: HardDriveUploadIcon, component: Firmware },
   "clean-nodes": { icon: EraserIcon, component: CleanNodeDb },
   debug: { icon: BugIcon, component: DebugPanel },
@@ -173,6 +181,11 @@ const VISIBLE_SECTIONS = SETTINGS_SECTIONS.filter(
 const REMOTE_SECTIONS = VISIBLE_SECTIONS.filter((section) =>
   REMOTE_SECTION_IDS.has(section.id),
 );
+const SOLDIER_SECTION_IDS: ReadonlySet<SettingsSectionId> = new Set([
+  "battlefield",
+  "app",
+]);
+const VIEW_SECTION_IDS: ReadonlySet<SettingsSectionId> = new Set(["app"]);
 
 const SettingsScreen = () => {
   const { t } = useTranslation("config");
@@ -182,11 +195,25 @@ const SettingsScreen = () => {
   const device = useDeviceSummary();
   const listValues = useSettingsListValues();
 
+  const accessRole = useAccessRole();
   const remote = useRemoteSettings();
   const localDevice = useDevice();
+  const roleSections = useMemo(() => {
+    if (accessRole === "soldier") {
+      return VISIBLE_SECTIONS.filter((section) =>
+        SOLDIER_SECTION_IDS.has(section.id),
+      );
+    }
+    if (accessRole === "view") {
+      return VISIBLE_SECTIONS.filter((section) =>
+        VIEW_SECTION_IDS.has(section.id),
+      );
+    }
+    return VISIBLE_SECTIONS;
+  }, [accessRole]);
   const sections: readonly SettingsSectionDef[] = remote
     ? REMOTE_SECTIONS
-    : VISIBLE_SECTIONS;
+    : roleSections;
   const editor = useConfigEditor();
   const editorDirty = useSignal(editor?.isDirty ?? NO_FLAG);
   const dirtyRadio = useSignal(editor?.dirtyRadioSections ?? NO_STRINGS);
@@ -211,13 +238,16 @@ const SettingsScreen = () => {
   const activeSection: SettingsSectionDef | undefined =
     sections.find((section) => section.id === routeSection) ??
     (isMobile ? undefined : sections[0]);
-  // A section the remote node doesn't offer opens its first one instead.
+  // A section hidden by role or unsupported remotely opens the first available one.
+  const firstSection = sections[0];
   const unsupported =
     routeSection !== undefined &&
     !sections.some((section) => section.id === routeSection);
   useEffect(() => {
-    if (unsupported) void navigate({ to: "/settings/user", replace: true });
-  }, [unsupported, navigate]);
+    if (unsupported && firstSection) {
+      void navigate({ to: `/settings/${firstSection.id}`, replace: true });
+    }
+  }, [unsupported, navigate, firstSection]);
   const deviceSubsection = useDeviceSubsection();
   const moduleSubsection = useModuleSubsection();
   const { metadata } = useDeviceCapabilities();
@@ -488,6 +518,58 @@ const SettingsScreen = () => {
   const exitRemote = useCallback(() => {
     void navigate({ to: "/settings", search: { node: undefined } });
   }, [navigate]);
+  const handleLogout = useCallback(() => {
+    void navigate({ to: "/messages", replace: true });
+    logoutAccess();
+  }, [navigate]);
+
+  const roleLabel =
+    accessRole === "admin"
+      ? "Admin"
+      : accessRole === "soldier"
+        ? "Soldier"
+        : accessRole === "view"
+          ? "View"
+          : "";
+
+  const desktopLogoutFooter = (
+    <div className="mt-3 border-t border-subtle px-2 pt-3">
+      <button
+        type="button"
+        onClick={handleLogout}
+        className="flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-body font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+      >
+        <LogOutIcon aria-hidden="true" className="size-4 shrink-0" />
+        <span className="min-w-0 flex-1">Logout</span>
+        {roleLabel ? (
+          <span className="rounded-[3px] border border-subtle px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-muted uppercase">
+            {roleLabel}
+          </span>
+        ) : null}
+      </button>
+    </div>
+  );
+
+  const mobileLogoutFooter = (
+    <section className="flex flex-col gap-1.5 pt-1">
+      <div className="overflow-hidden rounded-panel border border-subtle bg-surface">
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex min-h-12 w-full cursor-pointer items-center gap-3 px-3.5 text-left text-body font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+        >
+          <LogOutIcon aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1">Logout</span>
+          {roleLabel ? (
+            <span className="rounded-[3px] border border-subtle px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-muted uppercase">
+              {roleLabel}
+            </span>
+          ) : null}
+        </button>
+      </div>
+    </section>
+  );
+
   const banner = remote ? (
     <RemoteSettingsBanner name={remote.name} onExit={exitRemote} />
   ) : managed ? (
@@ -510,6 +592,7 @@ const SettingsScreen = () => {
       onSelectSub={openSubsection}
       query={query}
       onQueryChange={setQuery}
+      footer={desktopLogoutFooter}
     />
   );
 
@@ -531,6 +614,7 @@ const SettingsScreen = () => {
           groups={navGroups}
           values={listValues}
           onSelect={openSection}
+          footer={mobileLogoutFooter}
         />
       </ShellPage>
     );

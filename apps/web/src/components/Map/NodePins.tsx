@@ -1,7 +1,11 @@
 import type { MapPin, MapStack } from "@core/nodes/mapPins.ts";
 import type { NodeRow } from "@core/nodes/nodeRow.ts";
 import { cn } from "@core/utils/cn.ts";
-import { memo, useCallback, useEffect, useRef } from "react";
+import {
+  getUnitTypeUrl,
+  useSelectedUnitType,
+} from "@core/map/unitTypeStore.ts";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Marker, type MarkerEvent } from "react-map-gl/maplibre";
 
@@ -27,6 +31,7 @@ interface PinProps {
   isSelected: boolean;
   /** Not matching the list search: drawn faded. */
   dimmed: boolean;
+  iconSrc: string;
   onSelect: (num: number) => void;
 }
 
@@ -40,9 +45,15 @@ const Pin = memo(function Pin({
   isSelf,
   isSelected,
   dimmed,
+  iconSrc,
   onSelect,
 }: PinProps) {
   const ringBorder = isSelf ? "border-[#16d416]" : "border-[#2b7fff]";
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [iconSrc]);
 
   return (
     <Marker
@@ -81,9 +92,14 @@ const Pin = memo(function Pin({
           {name}
         </span>
         <img
-          src={SOLDIER_ICON_SRC}
+          src={imgFailed ? SOLDIER_ICON_SRC : iconSrc}
           alt=""
           draggable={false}
+          onError={() => {
+            if (!imgFailed && iconSrc !== SOLDIER_ICON_SRC) {
+              setImgFailed(true);
+            }
+          }}
           className="pointer-events-none size-full object-contain select-none"
         />
       </button>
@@ -167,6 +183,8 @@ export const NodePins = ({
 }: NodePinsProps) => {
   const select = useStableCallback(onSelect);
   const expand = useStableCallback(onExpandStack);
+  const unitType = useSelectedUnitType();
+  const selfIconSrc = getUnitTypeUrl(unitType);
   return (
     <>
       {pins.map((pin) => {
@@ -186,6 +204,7 @@ export const NodePins = ({
             isSelf={pin.isSelf}
             isSelected={pin.isSelected}
             dimmed={matchingNums !== undefined && !matchingNums.has(pin.num)}
+            iconSrc={pin.isSelf ? selfIconSrc : SOLDIER_ICON_SRC}
             onSelect={select}
           />
         );

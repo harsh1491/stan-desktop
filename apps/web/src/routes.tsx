@@ -151,6 +151,7 @@ const settingsTabbedPage = <const P extends string>(path: P) =>
     validateSearch: (search) => settingsTabSearchSchema.parse(search),
   });
 
+export const battlefieldRoute = settingsPage("battlefield");
 export const userRoute = settingsPage("user");
 export const loraRoute = settingsPage("lora");
 export const channelsRoute = settingsPage("channels");
@@ -160,6 +161,7 @@ export const moduleRoute = settingsTabbedPage("module");
 export const administrationRoute = settingsPage("administration");
 export const backupRestoreRoute = settingsPage("backup");
 export const firmwareRoute = settingsPage("firmware");
+export const radioConfigRoute = settingsPage("radio-config");
 export const cleanNodeDbRoute = settingsPage("clean-nodes");
 export const debugRoute = settingsPage("debug");
 export const appSettingsRoute = settingsPage("app");
@@ -215,6 +217,7 @@ export const routeTree = rootRoute.addChildren([
   mapRoute,
   mapWithParamsRoute,
   settingsRoute.addChildren([
+    battlefieldRoute,
     userRoute,
     loraRoute,
     channelsRoute,
@@ -223,6 +226,7 @@ export const routeTree = rootRoute.addChildren([
     moduleRoute,
     administrationRoute,
     backupRestoreRoute,
+    radioConfigRoute,
     firmwareRoute,
     cleanNodeDbRoute,
     debugRoute,

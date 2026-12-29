@@ -1,4 +1,5 @@
 import { AppLogo } from "@components/AppLogo.tsx";
+import { useAccessRole } from "@core/auth/accessStore.ts";
 import { MapControls } from "@components/Map/MapControls.tsx";
 import { MeshMap } from "@components/Map/MeshMap.tsx";
 import { NodePins } from "@components/Map/NodePins.tsx";
@@ -178,6 +179,8 @@ const MapPage = () => {
   const [locating, setLocating] = useState(false);
   const mbtilesInputRef = useRef<HTMLInputElement>(null);
 
+  const isViewOnly = useAccessRole() === "view";
+
   // Tactical zone drawing / deletion state
   const [zoneMode, setZoneMode] = useState<ZoneToolMode>("idle");
   const [draftZone, setDraftZone] = useState<DraftZone | null>(null);
@@ -214,6 +217,18 @@ const MapPage = () => {
     () => deriveZonesFromMessages(zoneSourceMessages, myNodeNum),
     [zoneSourceMessages, myNodeNum],
   );
+
+  // Clear interactive map state if role drops to View mode
+  useEffect(() => {
+    if (!isViewOnly) return;
+    activePointerIdRef.current = null;
+    drawCenterRef.current = null;
+    setDraftZone(null);
+    setPendingZone(null);
+    setPendingDeleteZone(null);
+    setZoneMode("idle");
+    setPicked(null);
+  }, [isViewOnly]);
 
   // Escape cancels zone drawing, color picker, or delete mode
   useEffect(() => {
@@ -506,6 +521,7 @@ const MapPage = () => {
   }, []);
 
   const handleToggleDraw = useCallback(() => {
+    if (isViewOnly) return;
     activePointerIdRef.current = null;
     drawCenterRef.current = null;
     setDraftZone(null);
@@ -514,9 +530,10 @@ const MapPage = () => {
     setPicked(null);
     setExpandedCluster(undefined);
     setZoneMode((current) => (current === "draw" ? "idle" : "draw"));
-  }, []);
+  }, [isViewOnly]);
 
   const handleToggleDelete = useCallback(() => {
+    if (isViewOnly) return;
     activePointerIdRef.current = null;
     drawCenterRef.current = null;
     setDraftZone(null);
@@ -525,7 +542,7 @@ const MapPage = () => {
     setPicked(null);
     setExpandedCluster(undefined);
     setZoneMode((current) => (current === "delete" ? "idle" : "delete"));
-  }, []);
+  }, [isViewOnly]);
 
   const unprojectOverlayPoint = useCallback(
     (
@@ -777,7 +794,7 @@ const MapPage = () => {
 
   const selectNode = useCallback(
     (num: number) => {
-      if (zoneMode !== "idle") return;
+      if (isViewOnly || zoneMode !== "idle") return;
       const row = rowsByNum.get(num);
       if (row?.lngLat) {
         userMovedRef.current = true;
@@ -791,7 +808,7 @@ const MapPage = () => {
       }
       setPicked(num);
     },
-    [rowsByNum, focusLngLat, mapRef, zoneMode],
+    [isViewOnly, rowsByNum, focusLngLat, mapRef, zoneMode],
   );
 
   const closeCard = useCallback(() => {
@@ -801,7 +818,7 @@ const MapPage = () => {
 
   const onMapClick = useCallback(
     (event: MapLayerMouseEvent) => {
-      if (zoneMode === "delete") {
+      if (!isViewOnly && zoneMode === "delete") {
         const target = findZoneAtPoint(
           zones,
           event.lngLat.lat,
@@ -827,7 +844,7 @@ const MapPage = () => {
       setExpandedCluster(undefined);
       setPicked(null);
     },
-    [toast, zoneMode, zones],
+    [isViewOnly, toast, zoneMode, zones],
   );
 
   const snrLayerId = useId();
@@ -882,7 +899,7 @@ const MapPage = () => {
   );
 
   const selectedCard =
-    selectedRow && !selectedRow.isSelf ? (
+    !isViewOnly && selectedRow && !selectedRow.isSelf ? (
       <UnitActionPopup
         key={selectedRow.num}
         row={selectedRow}
@@ -894,7 +911,7 @@ const MapPage = () => {
   const selectedPin = pinModel.pins.find((pin) => pin.isSelected);
   const title = t("navigation.map", { ns: "ui" });
   const activePreview = pendingZone ?? draftZone;
-  const showDrawOverlay = zoneMode === "draw" && !pendingZone;
+  const showDrawOverlay = !isViewOnly && zoneMode === "draw" && !pendingZone;
 
   return (
     <ShellPage label={title} noPadding>
@@ -1067,7 +1084,7 @@ const MapPage = () => {
         </div>
 
         {/* Active zone mode hint pill */}
-        {zoneMode !== "idle" && !pendingZone ? (
+        {!isViewOnly && zoneMode !== "idle" && !pendingZone ? (
           <div
             role="status"
             className="absolute top-28 right-3 left-3 z-20 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border border-control bg-surface/95 px-3.5 py-1.5 text-xs font-medium text-primary shadow-floating backdrop-blur-sm md:top-3 md:right-auto md:left-3 md:mx-0"
@@ -1140,14 +1157,16 @@ const MapPage = () => {
           </div>
         ) : null}
 
-        {/* Bottom-left controls: Delete Zone (top), Make Zone (bottom) */}
-        <div className="absolute bottom-6 left-3 z-20">
-          <ZoneControls
-            mode={zoneMode}
-            onToggleDraw={handleToggleDraw}
-            onToggleDelete={handleToggleDelete}
-          />
-        </div>
+        {/* Bottom-left controls: Delete Zone (top), Make Zone (bottom) — hidden in View mode */}
+        {!isViewOnly ? (
+          <div className="absolute bottom-6 left-3 z-20">
+            <ZoneControls
+              mode={zoneMode}
+              onToggleDraw={handleToggleDraw}
+              onToggleDelete={handleToggleDelete}
+            />
+          </div>
+        ) : null}
 
         {/* Bottom-right controls: active logo (left of My Location) + +, -, My Location */}
         <div className="pointer-events-none absolute right-3 bottom-20 z-20 flex items-end gap-2.5">

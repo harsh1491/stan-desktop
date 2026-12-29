@@ -1,4 +1,6 @@
 import { DeviceWrapper } from "@app/DeviceWrapper.tsx";
+import { LoginScreen } from "@components/Auth/LoginScreen.tsx";
+import { useAccessRole } from "@core/auth/accessStore.ts";
 import { BeaconOfferNotifier } from "@components/BeaconOfferNotifier.tsx";
 import { FirmwareUpdateNotifier } from "@components/FirmwareUpdate/FirmwareUpdateNotifier.tsx";
 import { CommandPalette } from "@components/CommandPalette/index.tsx";
@@ -43,6 +45,7 @@ export function App() {
   useUnreadTitleIndicator();
   useKeyboardInset();
 
+  const accessRole = useAccessRole();
   const { getDevice } = useDeviceStore();
   const { selectedDeviceId } = useAppStore();
 
@@ -58,7 +61,16 @@ export function App() {
   const goToWelcome = useCallback(() => {
     void navigate({ to: "/welcome", replace: true });
   }, [navigate]);
-  useWelcomeRedirect(goToWelcome, onWelcome);
+  useWelcomeRedirect(goToWelcome, onWelcome || accessRole === null);
+
+  if (accessRole === null) {
+    return (
+      <ErrorBoundary FallbackComponent={ErrorPage}>
+        <Toaster />
+        <LoginScreen />
+      </ErrorBoundary>
+    );
+  }
 
   if (onWelcome) {
     return (
@@ -108,7 +120,7 @@ export function App() {
                 <RegionSetupReminder />
                 <BeaconOfferNotifier />
                 <FirmwareUpdateNotifier />
-                <CommandPalette />
+                {accessRole !== "view" ? <CommandPalette /> : null}
                 <AppShell>
                   <MapProvider>
                     <Outlet />

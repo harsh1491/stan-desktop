@@ -2,7 +2,7 @@ import { SearchField } from "@components/UI/SearchField.tsx";
 import { StatusDot } from "@components/UI/StatusDot.tsx";
 import { cn } from "@core/utils/cn.ts";
 import type { LucideIcon } from "lucide-react";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
 export interface SettingsNavSubItem {
@@ -38,6 +38,8 @@ export interface SettingsNavProps<Id extends string> {
   onSelectSub?: (id: Id, subId: string) => void;
   query: string;
   onQueryChange: (query: string) => void;
+  /** Rendered below all groups (used for Logout). */
+  footer?: ReactNode;
 }
 
 /**
@@ -60,6 +62,7 @@ export const SettingsNav = <Id extends string>({
   onSelectSub,
   query,
   onQueryChange,
+  footer,
 }: SettingsNavProps<Id>) => {
   const { t } = useTranslation("config");
   const headingId = useId();
@@ -151,6 +154,7 @@ export const SettingsNav = <Id extends string>({
           </ul>
         </section>
       ))}
+      {footer}
     </nav>
   );
 };

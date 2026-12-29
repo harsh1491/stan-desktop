@@ -28,6 +28,10 @@ export interface SettingsSectionEntry {
 type CommandMenuExtras = Omit<SettingsSectionEntry, "id" | "labelKey">;
 
 const EXTRAS: Readonly<Record<SettingsSectionId, CommandMenuExtras>> = {
+  battlefield: {
+    hintKey: "settingsHint.battlefield",
+    icon: "device",
+  },
   user: {
     hintKey: "settingsHint.user",
     keywordsKey: "keywords.user",
@@ -54,6 +58,10 @@ const EXTRAS: Readonly<Record<SettingsSectionId, CommandMenuExtras>> = {
     hintKey: "settingsHint.backup",
     keywordsKey: "keywords.backup",
     icon: "backup",
+  },
+  "radio-config": {
+    hintKey: "settingsHint.radioConfig",
+    icon: "lora",
   },
   firmware: {
     hintKey: "settingsHint.firmware",

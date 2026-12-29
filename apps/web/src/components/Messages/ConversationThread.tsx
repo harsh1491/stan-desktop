@@ -1,4 +1,5 @@
 import { ConfirmDialog } from "@components/UI/ConfirmDialog.tsx";
+import { useAccessRole } from "@core/auth/accessStore.ts";
 import { isZoneCommandText } from "@core/map/tacticalZones.ts";
 import { useToast } from "@core/hooks/useToast.ts";
 import { useDraft, useMessagingActions, useThread } from "@core/kmp/hooks";
@@ -114,6 +115,9 @@ export const ConversationThread = ({
     draftText.current = draft.text;
   }, [draft.text]);
 
+  const accessRole = useAccessRole();
+  const isViewOnly = accessRole === "view";
+  const isAdmin = accessRole === "admin";
   const isDm = conversation.kind === "direct";
   const visibleMessages = useMemo(
     () => messages.filter((entry) => !isZoneCommandText(entry.message.text)),
@@ -163,9 +167,12 @@ export const ConversationThread = ({
 
   const handlers = useMemo<MessageListHandlers>(
     () => ({
-      react: (thread: ThreadMessage, reaction: string) =>
-        toggleReaction(thread.message.id, reaction),
+      react: (thread: ThreadMessage, reaction: string) => {
+        if (isViewOnly) return;
+        toggleReaction(thread.message.id, reaction);
+      },
       reply: (thread: ThreadMessage) => {
+        if (isViewOnly) return;
         setReply({
           id: thread.message.id,
           name: thread.outgoing
@@ -190,11 +197,15 @@ export const ConversationThread = ({
       },
       deliveryDetails: (thread: ThreadMessage) =>
         setDetailsKey(messageKey(thread.message)),
-      retry: (thread: ThreadMessage) => retry(thread.message.id),
-      retryReaction: retry,
-      ...(onOpenNode ? { openNode: onOpenNode } : {}),
+      retry: (thread: ThreadMessage) => {
+        if (isViewOnly) return;
+        retry(thread.message.id);
+      },
+      retryReaction: isViewOnly ? () => {} : retry,
+      ...(onOpenNode && !isViewOnly ? { openNode: onOpenNode } : {}),
     }),
     [
+      isViewOnly,
       toggleReaction,
       nameOf,
       mentionName,
@@ -211,6 +222,7 @@ export const ConversationThread = ({
   );
 
   const send = (text: string) => {
+    if (isViewOnly) return;
     const sentReply = reply;
     draft.clear();
     draftText.current = "";
@@ -261,7 +273,7 @@ export const ConversationThread = ({
         label={t("thread.label", { name: title })}
         entries={entries}
         variant={isDm ? "dm" : "channel"}
-        connected={connected}
+        connected={isViewOnly ? false : connected}
         sender={sender}
         quoteName={quoteName}
         nameOf={nameOf}
@@ -277,46 +289,55 @@ export const ConversationThread = ({
         mentionName={mentionName}
         {...(myNodeNum === undefined ? {} : { myNodeNum })}
       />
-      <Composer
-        ref={composerRef}
-        label={t("composer.label", { name: title })}
-        placeholder={
-          !connected
-            ? t("composer.notConnected")
-            : touch
-              ? t("composer.placeholderMobile")
-              : isDm
-                ? t("composer.placeholderDm", { name: title })
-                : t("composer.placeholderChannel", { name: title })
-        }
-        hint={hint}
-        value={draft.text}
-        onChange={draft.setText}
-        onSend={send}
-        mentions={mentions}
-        disabled={!connected}
-        {...(reply
-          ? {
-              replying: {
-                id: reply.id,
-                name: reply.name,
-                excerpt: excerpt(mentionsToText(reply.text, mentionName)),
-              },
-            }
-          : {})}
-        onCancelReply={() => {
-          setReply(undefined);
-          composerRef.current?.focus();
-        }}
-        emoji={emoji}
-        onTapback={(reaction) => {
-          if (reply) {
-            toggleReaction(reply.id, reaction);
-            setReply(undefined);
+      {isViewOnly ? (
+        <div
+          role="status"
+          className="flex shrink-0 items-center justify-center border-t border-subtle bg-surface px-4 py-3 text-help text-muted"
+        >
+          View-only mode — sending messages is disabled.
+        </div>
+      ) : (
+        <Composer
+          ref={composerRef}
+          label={t("composer.label", { name: title })}
+          placeholder={
+            !connected
+              ? t("composer.notConnected")
+              : touch
+                ? t("composer.placeholderMobile")
+                : isDm
+                  ? t("composer.placeholderDm", { name: title })
+                  : t("composer.placeholderChannel", { name: title })
           }
-        }}
-        touch={touch}
-      />
+          hint={hint}
+          value={draft.text}
+          onChange={draft.setText}
+          onSend={send}
+          mentions={mentions}
+          disabled={!connected}
+          {...(reply
+            ? {
+                replying: {
+                  id: reply.id,
+                  name: reply.name,
+                  excerpt: excerpt(mentionsToText(reply.text, mentionName)),
+                },
+              }
+            : {})}
+          onCancelReply={() => {
+            setReply(undefined);
+            composerRef.current?.focus();
+          }}
+          emoji={emoji}
+          onTapback={(reaction) => {
+            if (reply) {
+              toggleReaction(reply.id, reaction);
+              setReply(undefined);
+            }
+          }}
+          touch={touch}
+        />
+      )}
       <DeliveryDetailsDialog
         message={details?.message}
         outgoing={details?.outgoing ?? true}
@@ -326,12 +347,12 @@ export const ConversationThread = ({
             setDetailsKey(undefined);
           }
         }}
-        {...(connected
+        {...(connected && !isViewOnly
           ? { onResend: (message: Message) => retry(message.id) }
           : {})}
       />
       <ConfirmDialog
-        open={confirmClear}
+        open={!isViewOnly && confirmClear}
         onOpenChange={onConfirmClearChange}
         title={t("header.clearConfirmTitle")}
         description={t("header.clearConfirmDescription", { name: title })}
@@ -343,9 +364,9 @@ export const ConversationThread = ({
           onClear();
         }}
       />
-      {wipeCommand ? (
+      {isAdmin && wipeCommand ? (
         <ConfirmDialog
-          open={confirmWipe}
+          open={isAdmin && confirmWipe}
           onOpenChange={(open) => onConfirmWipeChange?.(open)}
           title="Emergency wipe?"
           description={`Send "${wipeCommand}" as a direct message to ${title}?`}
@@ -353,6 +374,7 @@ export const ConversationThread = ({
           tone="danger"
           onConfirm={() => {
             onConfirmWipeChange?.(false);
+            if (!isAdmin) return;
             void actions
               .sendText({
                 text: wipeCommand,

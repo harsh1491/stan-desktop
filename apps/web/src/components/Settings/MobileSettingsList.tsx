@@ -11,6 +11,8 @@ export interface MobileSettingsListProps<Id extends string> {
   /** Short current value shown at the right of a row (region, role…). */
   values?: Partial<Record<Id, string>>;
   onSelect: (id: Id) => void;
+  /** Rendered below all groups (used for Logout). */
+  footer?: ReactNode;
 }
 
 /** Narrow-screen Settings home: grouped rows that each open a section. */
@@ -20,6 +22,7 @@ export const MobileSettingsList = <Id extends string>({
   groups,
   values,
   onSelect,
+  footer,
 }: MobileSettingsListProps<Id>) => (
   <div className="flex flex-col gap-4.5 px-2 pt-5 pb-4">
     {/* The header already shows the title, as on the other tabs. */}
@@ -64,5 +67,6 @@ export const MobileSettingsList = <Id extends string>({
         </ul>
       </section>
     ))}
+    {footer}
   </div>
 );

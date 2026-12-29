@@ -37,6 +37,7 @@ import { formatNodeId } from "@core/utils/nodeIdentity.ts";
 import type { LoRaSignalSettings } from "@core/utils/signalQuality.ts";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { useAccessRole } from "@core/auth/accessStore.ts";
 import { useTranslation } from "react-i18next";
 import { ChatHeaderActions, ChatHeaderIdentity } from "./ChatHeader.tsx";
 import { ConversationThread } from "./ConversationThread.tsx";
@@ -83,6 +84,9 @@ export const ConversationScreen = ({
   const key = conversationKeyString(conversation);
   const filter = useConversationFilter(conversation);
   // Which conversation asked to be cleared; switching drops the request.
+  const accessRole = useAccessRole();
+  const isViewOnly = accessRole === "view";
+  const isAdmin = accessRole === "admin";
   const [confirmClearFor, setConfirmClearFor] = useState<string | undefined>(
     undefined,
   );
@@ -306,41 +310,45 @@ export const ConversationScreen = ({
         />
       }
       trailing={
-        <ChatHeaderActions
-          kind={isDm ? "dm" : "channel"}
-          compact={touch || !fitsLabelledActions}
-          connected={connected}
-          {...(isDm
-            ? {
-                onTraceroute: nodeActions.traceroute,
-                onRequestPosition: nodeActions.requestPosition,
-                onEmergencyWipe: () => setConfirmWipeFor(key),
-                ...(peerRow?.lngLat
-                  ? { onShowOnMap: nodeActions.showOnMap }
-                  : {}),
-              }
-            : {
-                onShowOnMap: () => void navigate({ to: "/map" }),
-                onChannelSettings: () =>
-                  void navigate({ to: "/settings/channels" }),
-              })}
-          onClearConversation={() => setConfirmClearFor(key)}
-          onDeleteAllMessages={() => setDialogOpen("deleteMessages", true)}
-          {...(client
-            ? {
-                filter: {
-                  enabled: filter.enabled,
-                  optedOut: filter.optedOut,
-                  filteredCount: filter.filteredCount,
-                  revealed: filter.revealed,
-                  onOptedOutChange: filter.setOptedOut,
-                  onRevealedChange: filter.setRevealed,
-                  onOpenSettings: () =>
-                    void navigate({ to: "/settings/message-filter" }),
-                },
-              }
-            : {})}
-        />
+        isViewOnly ? undefined : (
+          <ChatHeaderActions
+            kind={isDm ? "dm" : "channel"}
+            compact={touch || !fitsLabelledActions}
+            connected={connected}
+            {...(isDm
+              ? {
+                  onTraceroute: nodeActions.traceroute,
+                  onRequestPosition: nodeActions.requestPosition,
+                  ...(isAdmin
+                    ? { onEmergencyWipe: () => setConfirmWipeFor(key) }
+                    : {}),
+                  ...(peerRow?.lngLat
+                    ? { onShowOnMap: nodeActions.showOnMap }
+                    : {}),
+                }
+              : {
+                  onShowOnMap: () => void navigate({ to: "/map" }),
+                  onChannelSettings: () =>
+                    void navigate({ to: "/settings/channels" }),
+                })}
+            onClearConversation={() => setConfirmClearFor(key)}
+            onDeleteAllMessages={() => setDialogOpen("deleteMessages", true)}
+            {...(client
+              ? {
+                  filter: {
+                    enabled: filter.enabled,
+                    optedOut: filter.optedOut,
+                    filteredCount: filter.filteredCount,
+                    revealed: filter.revealed,
+                    onOptedOutChange: filter.setOptedOut,
+                    onRevealedChange: filter.setRevealed,
+                    onOpenSettings: () =>
+                      void navigate({ to: "/settings/message-filter" }),
+                  },
+                }
+              : {})}
+          />
+        )
       }
       sidebar={sidebar}
       sidebarLabel={t("sidebar.title")}
@@ -379,7 +387,7 @@ export const ConversationScreen = ({
         onConfirmWipeChange={(open) =>
           setConfirmWipeFor(open ? key : undefined)
         }
-        {...(wipeCommand === undefined ? {} : { wipeCommand })}
+        {...(isAdmin && wipeCommand !== undefined ? { wipeCommand } : {})}
       />
     </ShellPage>
   );
