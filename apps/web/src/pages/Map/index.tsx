@@ -1,3 +1,4 @@
+import { AppLogo } from "@components/AppLogo.tsx";
 import { MapControls } from "@components/Map/MapControls.tsx";
 import { MeshMap } from "@components/Map/MeshMap.tsx";
 import { NodePins } from "@components/Map/NodePins.tsx";
@@ -1148,8 +1149,13 @@ const MapPage = () => {
           />
         </div>
 
-        {/* Bottom-right controls: +, -, My Location */}
-        <div className="absolute right-3 bottom-20 z-20">{controls}</div>
+        {/* Bottom-right controls: active logo (left of My Location) + +, -, My Location */}
+        <div className="pointer-events-none absolute right-3 bottom-20 z-20 flex items-end gap-2.5">
+          <div className="pointer-events-none flex h-11 shrink-0 items-center justify-center rounded-lg border border-control bg-surface/85 px-2.5 shadow-floating backdrop-blur-sm select-none">
+            <AppLogo className="h-7 w-auto max-w-[140px] object-contain" />
+          </div>
+          <div className="pointer-events-auto">{controls}</div>
+        </div>
 
         {/* Drag-to-draw touch/mouse overlay (pauses map panning while drawing) */}
         {showDrawOverlay ? (
