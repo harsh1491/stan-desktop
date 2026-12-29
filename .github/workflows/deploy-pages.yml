@@ -1,4 +1,4 @@
-﻿name: Deploy STAN Desktop to GitHub Pages
+name: Deploy STAN Desktop to GitHub Pages
 
 on:
   push:
@@ -23,7 +23,10 @@ jobs:
 
       - name: Setup Buf CLI
         uses: bufbuild/buf-setup-action@v1
-
+        with:
+          github_token: ${{ github.token }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:
