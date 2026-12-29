@@ -1,4 +1,5 @@
 import { execSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import tailwindcss from "@tailwindcss/vite";
@@ -58,6 +59,82 @@ function indexHtml(options: {
   };
 }
 
+const VIRTUAL_LOGOS_ID = "virtual:app-logos";
+const RESOLVED_VIRTUAL_LOGOS_ID = `\0${VIRTUAL_LOGOS_ID}`;
+const LOGO_EXT_RE = /\.(png|svg|jpe?g|webp|ico)$/i;
+
+function formatLogoLabel(fileName: string): string {
+  const stem = fileName.replace(/\.[^.]+$/, "");
+  const cleaned = stem.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned) return fileName;
+  return cleaned.replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function scanLogoFiles(logosDir: string): Array<{
+  id: string;
+  fileName: string;
+  label: string;
+}> {
+  if (!fs.existsSync(logosDir)) return [];
+  const entries = fs
+    .readdirSync(logosDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && LOGO_EXT_RE.test(entry.name))
+    .map((entry) => entry.name)
+    .sort((a, b) => {
+      const aDefault = a.replace(/\.[^.]+$/, "").toLowerCase() === "default";
+      const bDefault = b.replace(/\.[^.]+$/, "").toLowerCase() === "default";
+      if (aDefault !== bDefault) return aDefault ? -1 : 1;
+      return a.localeCompare(b, undefined, { sensitivity: "base" });
+    });
+
+  return entries.map((fileName) => ({
+    id: fileName,
+    fileName,
+    label: formatLogoLabel(fileName),
+  }));
+}
+
+/** Scans public/logos/ at build/dev time and exposes virtual:app-logos. */
+function appLogosPlugin(): Plugin {
+  let logosDir = path.resolve(process.cwd(), "./public/logos");
+
+  return {
+    name: "stan:app-logos",
+    configResolved(config) {
+      logosDir = path.resolve(config.publicDir, "logos");
+    },
+    resolveId(id) {
+      if (id === VIRTUAL_LOGOS_ID) return RESOLVED_VIRTUAL_LOGOS_ID;
+      return undefined;
+    },
+    load(id) {
+      if (id !== RESOLVED_VIRTUAL_LOGOS_ID) return undefined;
+      const logos = scanLogoFiles(logosDir);
+      return `export const APP_LOGOS = ${JSON.stringify(logos)};\n`;
+    },
+    configureServer(server) {
+      server.watcher.add(logosDir);
+      const normalizedDir = path.normalize(logosDir + path.sep).toLowerCase();
+      const reloadIfLogo = (filePath: string) => {
+        const normalizedFile = path.normalize(filePath).toLowerCase();
+        if (
+          !normalizedFile.startsWith(normalizedDir) ||
+          !LOGO_EXT_RE.test(filePath)
+        ) {
+          return;
+        }
+        const mod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_LOGOS_ID);
+        if (mod) {
+          server.moduleGraph.invalidateModule(mod);
+        }
+        server.ws.send({ type: "full-reload" });
+      };
+      server.watcher.on("add", reloadIfLogo);
+      server.watcher.on("unlink", reloadIfLogo);
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd());
 
@@ -77,6 +154,7 @@ export default defineConfig(({ mode }) => {
         title: isTest ? "STAN Desktop (TEST)" : "STAN Desktop",
         cookieYesClientId: isProd ? env.VITE_COOKIEYES_CLIENT_ID : undefined,
       }),
+      appLogosPlugin(),
       VitePWA({
         selfDestroying: true,
       }),

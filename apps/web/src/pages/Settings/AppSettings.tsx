@@ -1,4 +1,5 @@
-﻿import LanguageSwitcher from "@components/LanguageSwitcher.tsx";
+import LanguageSwitcher from "@components/LanguageSwitcher.tsx";
+import { LogoSwitcher } from "@components/LogoSwitcher.tsx";
 import { LookSwitcher } from "@components/LookSwitcher.tsx";
 import {
   SettingsGroup,
@@ -30,6 +31,12 @@ export const AppSettings = ({
         title={t("settingsPages.app.appearance")}
         description={t("settingsPages.app.appearanceDescription")}
       >
+        <SettingsRow
+          label="Application Logo"
+          description="Choose the logo shown across the app and browser tab"
+        >
+          <LogoSwitcher />
+        </SettingsRow>
         <SettingsRow
           label="Look & Feel"
           description="Choose the color palette, surface contrast, and corner style"

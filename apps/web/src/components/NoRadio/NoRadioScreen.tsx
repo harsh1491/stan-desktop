@@ -1,3 +1,4 @@
+import { AppLogo } from "@components/AppLogo.tsx";
 import { Button } from "@components/UI/Button.tsx";
 import { EmptyState } from "@components/UI/EmptyState.tsx";
 import {
@@ -18,11 +19,7 @@ import { useTranslation } from "react-i18next";
 
 /** The Meshtastic mark, as the welcome wizard draws it. */
 const MeshtasticMark = () => (
-  <img
-    src={`${import.meta.env.BASE_URL}logo.png`}
-    alt="STAN Desktop"
-    className="size-9 object-contain"
-  />
+  <AppLogo alt="STAN Desktop" className="size-9 object-contain" />
 );
 
 export interface NoRadioEmptyStateProps {
@@ -51,11 +48,7 @@ export function NoRadioEmptyState({
   return (
     <main className="relative flex min-h-full flex-1 items-center justify-center bg-app px-4 py-10 text-primary">
       <div className="absolute top-4 left-5 flex items-center gap-2.5">
-        <img
-          src={`${import.meta.env.BASE_URL}logo.png`}
-          alt="STAN Desktop"
-          className="size-8 object-contain"
-        />
+        <AppLogo alt="STAN Desktop" className="size-8 object-contain" />
         <span className="text-sm font-semibold text-primary">STAN Desktop</span>
       </div>
       <EmptyState

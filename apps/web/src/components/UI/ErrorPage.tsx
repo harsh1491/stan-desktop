@@ -1,3 +1,4 @@
+import { AppLogo } from "@components/AppLogo.tsx";
 import { Heading } from "@components/UI/Typography/Heading.tsx";
 import { Link } from "@components/UI/Typography/Link.tsx";
 import { P } from "@components/UI/Typography/P.tsx";
@@ -73,11 +74,7 @@ export function ErrorPage({ error }: Pick<FallbackProps, "error">) {
         </div>
 
         <div className="hidden md:block md:max-w-64 lg:max-w-80 w-full aspect-suqare">
-          <img
-            src={`${import.meta.env.BASE_URL}logo.png`}
-            alt="STAN Desktop error"
-            className="max-w-full h-auto"
-          />
+          <AppLogo alt="STAN Desktop error" className="max-w-full h-auto" />
         </div>
       </section>
       <details className="mt-8 px-4 md:px-8 text-lg md:text-xl space-y-2 text-md whitespace-pre-wrap break-all">

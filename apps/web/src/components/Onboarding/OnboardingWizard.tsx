@@ -1,3 +1,4 @@
+import { AppLogo } from "@components/AppLogo.tsx";
 import { radioInUse } from "@core/connections/radioInUse.ts";
 import { Callout } from "@components/UI/Callout.tsx";
 import { StepDots } from "@components/UI/StepDots.tsx";
@@ -516,11 +517,7 @@ export const OnboardingWizard = ({ onFinish }: OnboardingWizardProps) => {
             aria-hidden="true"
             className="flex size-8 items-center justify-center rounded-lg border border-control bg-white p-1 shadow-xs"
           >
-            <img
-              src={`${import.meta.env.BASE_URL}logo.png`}
-              alt=""
-              className="size-full object-contain"
-            />
+            <AppLogo alt="" className="size-full object-contain" />
           </span>
           {t("frame.brand")}
         </span>

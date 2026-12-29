@@ -1,3 +1,4 @@
+import { AppLogo } from "@components/AppLogo.tsx";
 import { CountBadge } from "@components/UI/CountBadge.tsx";
 import { IconButton, iconButtonVariants } from "@components/UI/IconButton.tsx";
 import { NodeAvatar } from "@components/UI/NodeAvatar.tsx";
@@ -126,11 +127,7 @@ export const AppRail = ({
       >
         <RailTooltip label="STAN Desktop">
           <div className="flex size-10 items-center justify-center rounded-xl">
-            <img
-              src={`${import.meta.env.BASE_URL}logo.png`}
-              alt="STAN Desktop"
-              className="size-8 object-contain"
-            />
+            <AppLogo alt="STAN Desktop" className="size-8 object-contain" />
           </div>
         </RailTooltip>
         <div aria-hidden="true" className="my-0.5 h-px w-8 bg-raised" />
