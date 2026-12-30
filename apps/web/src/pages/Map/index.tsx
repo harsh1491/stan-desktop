@@ -418,7 +418,17 @@ const MapPage = () => {
     }
     if (layerMode === "satellite") {
       return rasterArchive
-        ? buildOfflineRasterStyle(rasterArchive.meta, rasterArchive.version)
+        ? buildOfflineRasterStyle(
+            rasterArchive.meta,
+            rasterArchive.version,
+            vectorArchive
+              ? {
+                  meta: vectorArchive.meta,
+                  version: vectorArchive.version,
+                  glyphsUrl,
+                }
+              : null,
+          )
         : buildBlankStyle(theme === "dark");
     }
     return vectorArchive
@@ -674,13 +684,13 @@ const MapPage = () => {
         if (Result.isError(result)) {
           toast({
             title: "Zone broadcast failed",
-            description: `Could not broadcast ${cmd}.`,
+            description: "Could not broadcast the zone.",
           });
           return;
         }
         toast({
           title: "Zone created",
-          description: `Broadcasted ${cmd}`,
+          description: "Sent to the mesh.",
         });
         cancelZoneTools();
       } finally {
@@ -712,13 +722,13 @@ const MapPage = () => {
         if (Result.isError(result)) {
           toast({
             title: "Zone delete failed",
-            description: `Could not broadcast ${cmd}.`,
+            description: "Could not broadcast the zone.",
           });
           return;
         }
         toast({
           title: "Zone deleted",
-          description: `Broadcasted ${cmd}`,
+          description: "Sent to the mesh.",
         });
         setZoneMode("idle");
       } finally {

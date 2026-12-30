@@ -388,7 +388,7 @@ export const ConversationThread = ({
                 }
                 toast({
                   title: "Emergency wipe sent",
-                  description: `Sent ${wipeCommand} to ${title}.`,
+                  description: `Sent to ${title}.`,
                 });
               });
           }}

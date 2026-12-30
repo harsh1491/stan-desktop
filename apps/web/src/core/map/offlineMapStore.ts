@@ -119,10 +119,12 @@ export function ensureOfflineGlyphsProbed(): void {
   const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
   const probeUrl = `${normalizedBase}glyphs/Open%20Sans%20Regular/0-255.pbf`;
 
-  void fetch(probeUrl, { method: "HEAD" })
-    .then((res) => {
+  void fetch(probeUrl, { method: "GET" })
+    .then(async (res) => {
       const ct = (res.headers.get("content-type") ?? "").toLowerCase();
-      if (res.ok && !ct.includes("text/html")) {
+      if (!res.ok || ct.includes("text/html")) return;
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength > 100) {
         emit({
           ...state,
           glyphsUrl: `${normalizedBase}glyphs/{fontstack}/{range}.pbf`,

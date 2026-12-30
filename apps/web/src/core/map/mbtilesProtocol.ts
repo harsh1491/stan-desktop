@@ -1,5 +1,6 @@
 import {
   addProtocol,
+  type LayerSpecification,
   type SourceSpecification,
   type StyleSpecification,
 } from "maplibre-gl";
@@ -8,11 +9,38 @@ import type {
   MbtilesMetadata,
   MbtilesReader,
 } from "./mbtilesReader.ts";
-import { buildDefaultOfflineVectorStyle } from "./offlineVectorStyle.ts";
+import {
+  buildDefaultOfflineVectorStyle,
+  buildOfflineSatelliteLabelLayers,
+} from "./offlineVectorStyle.ts";
 
-export const ONLINE_STREET_STYLE =
-  "https://raw.githubusercontent.com/hc-oss/maplibre-gl-styles/master/styles/osm-mapnik/v8/default.json";
+/** Self-contained online street style with baked-in place and road names. */
+export const ONLINE_STREET_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    "esri-world-street": {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution:
+        "Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, TomTom, Intermap, iPC, USGS, FAO, NPS, NRCAN, GeoBase, Kadaster NL, Ordnance Survey, Esri Japan, METI, Esri China (Hong Kong), and the GIS User Community",
+    },
+  },
+  layers: [
+    {
+      id: "esri-world-street-layer",
+      type: "raster",
+      source: "esri-world-street",
+      minzoom: 0,
+      maxzoom: 22,
+    },
+  ],
+};
 
+/** Online satellite imagery with Esri road and boundaries/places label overlays. */
 export const ONLINE_SATELLITE_STYLE: StyleSpecification = {
   version: 8,
   sources: {
@@ -26,12 +54,42 @@ export const ONLINE_SATELLITE_STYLE: StyleSpecification = {
       attribution:
         "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
     },
+    "esri-world-transportation": {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+    },
+    "esri-world-boundaries-places": {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+    },
   },
   layers: [
     {
       id: "esri-world-imagery-layer",
       type: "raster",
       source: "esri-world-imagery",
+      minzoom: 0,
+      maxzoom: 22,
+    },
+    {
+      id: "esri-world-transportation-layer",
+      type: "raster",
+      source: "esri-world-transportation",
+      minzoom: 0,
+      maxzoom: 22,
+    },
+    {
+      id: "esri-world-boundaries-places-layer",
+      type: "raster",
+      source: "esri-world-boundaries-places",
       minzoom: 0,
       maxzoom: 22,
     },
@@ -141,9 +199,16 @@ export function buildBlankStyle(isDark: boolean): StyleSpecification {
   };
 }
 
+export interface OfflineVectorLabelOverlay {
+  readonly meta: MbtilesMetadata;
+  readonly version: number;
+  readonly glyphsUrl: string | null;
+}
+
 export function buildOfflineRasterStyle(
   meta: MbtilesMetadata,
   version: number,
+  vectorOverlay?: OfflineVectorLabelOverlay | null,
 ): StyleSpecification {
   const source: SourceSpecification = {
     type: "raster",
@@ -153,20 +218,44 @@ export function buildOfflineRasterStyle(
     maxzoom: meta.maxzoom ?? 19,
     ...(meta.bounds ? { bounds: meta.bounds } : {}),
   };
+
+  const sources: Record<string, SourceSpecification> = {
+    "offline-raster": source,
+  };
+  const layers: LayerSpecification[] = [
+    {
+      id: "offline-raster-layer",
+      type: "raster",
+      source: "offline-raster",
+      minzoom: 0,
+      maxzoom: 22,
+    },
+  ];
+
+  const glyphsUrl = vectorOverlay?.glyphsUrl ?? null;
+  if (vectorOverlay && glyphsUrl) {
+    sources["offline-vector-labels"] = {
+      type: "vector",
+      tiles: [`mbtiles://vector/{z}/{x}/{y}?v=${vectorOverlay.version}`],
+      minzoom: vectorOverlay.meta.minzoom ?? 0,
+      maxzoom: vectorOverlay.meta.maxzoom ?? 14,
+      ...(vectorOverlay.meta.bounds
+        ? { bounds: vectorOverlay.meta.bounds }
+        : {}),
+    };
+    layers.push(
+      ...buildOfflineSatelliteLabelLayers(
+        vectorOverlay.meta,
+        "offline-vector-labels",
+      ),
+    );
+  }
+
   return {
     version: 8,
-    sources: {
-      "offline-raster": source,
-    },
-    layers: [
-      {
-        id: "offline-raster-layer",
-        type: "raster",
-        source: "offline-raster",
-        minzoom: 0,
-        maxzoom: 22,
-      },
-    ],
+    ...(glyphsUrl ? { glyphs: glyphsUrl } : {}),
+    sources,
+    layers,
   };
 }
 

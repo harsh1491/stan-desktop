@@ -162,7 +162,7 @@ export const UnitActionPopup = ({
         toast({
           title: isWipe ? "Wipe command failed" : "Message failed",
           description: isWipe
-            ? `Could not send ${wipeCommand} to ${row.name}.`
+            ? `Could not send emergency wipe to ${row.name}.`
             : `Could not send message to ${row.name}.`,
         });
         return;
@@ -170,7 +170,7 @@ export const UnitActionPopup = ({
       if (isWipe) {
         toast({
           title: "Emergency wipe sent",
-          description: `Sent ${wipeCommand} to ${row.name}.`,
+          description: `Sent to ${row.name}.`,
         });
       } else {
         if (clearInput) {

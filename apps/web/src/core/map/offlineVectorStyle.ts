@@ -580,7 +580,13 @@ function buildOpenMapTilesLayers(
         "source-layer": "water_name",
         minzoom: 5,
         layout: {
-          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-field": [
+            "coalesce",
+            ["get", "name:en"],
+            ["get", "name_en"],
+            ["get", "name:latin"],
+            ["get", "name"],
+          ],
           "text-font": ["Open Sans Regular"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10, 12, 13],
         },
@@ -601,7 +607,13 @@ function buildOpenMapTilesLayers(
         minzoom: 12,
         layout: {
           "symbol-placement": "line",
-          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-field": [
+            "coalesce",
+            ["get", "name:en"],
+            ["get", "name_en"],
+            ["get", "name:latin"],
+            ["get", "name"],
+          ],
           "text-font": ["Open Sans Regular"],
           "text-size": ["interpolate", ["linear"], ["zoom"], 12, 10, 16, 12],
         },
@@ -627,7 +639,13 @@ function buildOpenMapTilesLayers(
             ["literal", ["town", "village", "suburb", "neighbourhood"]],
           ],
           layout: {
-            "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+            "text-field": [
+              "coalesce",
+              ["get", "name:en"],
+              ["get", "name_en"],
+              ["get", "name:latin"],
+              ["get", "name"],
+            ],
             "text-font": ["Open Sans Regular"],
             "text-size": ["interpolate", ["linear"], ["zoom"], 8, 10, 14, 13],
           },
@@ -645,7 +663,13 @@ function buildOpenMapTilesLayers(
           minzoom: 4,
           filter: ["==", ["get", "class"], "city"],
           layout: {
-            "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+            "text-field": [
+              "coalesce",
+              ["get", "name:en"],
+              ["get", "name_en"],
+              ["get", "name:latin"],
+              ["get", "name"],
+            ],
             "text-font": ["Open Sans Regular"],
             "text-size": ["interpolate", ["linear"], ["zoom"], 4, 11, 10, 16],
           },
@@ -663,7 +687,13 @@ function buildOpenMapTilesLayers(
           minzoom: 2,
           filter: ["in", ["get", "class"], ["literal", ["country", "state"]]],
           layout: {
-            "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+            "text-field": [
+              "coalesce",
+              ["get", "name:en"],
+              ["get", "name_en"],
+              ["get", "name:latin"],
+              ["get", "name"],
+            ],
             "text-font": ["Open Sans Regular"],
             "text-size": ["interpolate", ["linear"], ["zoom"], 2, 11, 6, 14],
           },
@@ -761,7 +791,13 @@ function buildGenericFallbackLayers(
         minzoom: 5,
         filter: ["==", ["geometry-type"], "Point"],
         layout: {
-          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-field": [
+            "coalesce",
+            ["get", "name:en"],
+            ["get", "name_en"],
+            ["get", "name:latin"],
+            ["get", "name"],
+          ],
           "text-font": ["Open Sans Regular"],
           "text-size": 12,
         },
@@ -834,4 +870,217 @@ export function buildDefaultOfflineVectorStyle(
       ? buildOpenMapTilesLayers(isDark, available, includeLabels)
       : buildGenericFallbackLayers(layerIds, isDark, includeLabels),
   };
+}
+
+/**
+ * High-contrast label-only layers overlaid on top of offline satellite raster
+ * tiles when a vector .mbtiles archive is also loaded (100% offline).
+ */
+export function buildOfflineSatelliteLabelLayers(
+  meta: MbtilesMetadata,
+  sourceId: string,
+): LayerSpecification[] {
+  const layerIds = extractVectorLayerIds(meta);
+  const available = new Set(layerIds);
+  const has = (name: string) => available.size === 0 || available.has(name);
+  const matchesOpenMapTiles =
+    layerIds.length === 0 || layerIds.some((id) => OPENMAPTILES_LAYERS.has(id));
+  const textField = [
+    "coalesce",
+    ["get", "name:en"],
+    ["get", "name_en"],
+    ["get", "name:latin"],
+    ["get", "name"],
+  ];
+
+  const layers: Record<string, unknown>[] = [];
+
+  if (matchesOpenMapTiles) {
+    if (has("water_name")) {
+      layers.push({
+        id: "sat-label-water",
+        type: "symbol",
+        source: sourceId,
+        "source-layer": "water_name",
+        minzoom: 5,
+        layout: {
+          "text-field": textField,
+          "text-font": ["Open Sans Regular"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10, 12, 13],
+        },
+        paint: {
+          "text-color": "#d8ecff",
+          "text-halo-color": "#000000",
+          "text-halo-width": 1.6,
+        },
+      });
+    }
+
+    if (has("transportation_name")) {
+      layers.push({
+        id: "sat-label-roads",
+        type: "symbol",
+        source: sourceId,
+        "source-layer": "transportation_name",
+        minzoom: 12,
+        layout: {
+          "symbol-placement": "line",
+          "text-field": textField,
+          "text-font": ["Open Sans Regular"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 12, 10, 16, 12],
+        },
+        paint: {
+          "text-color": "#ffffff",
+          "text-halo-color": "#000000",
+          "text-halo-width": 1.6,
+        },
+      });
+    }
+
+    if (has("place")) {
+      layers.push(
+        {
+          id: "sat-label-place-minor",
+          type: "symbol",
+          source: sourceId,
+          "source-layer": "place",
+          minzoom: 10,
+          filter: [
+            "in",
+            ["get", "class"],
+            [
+              "literal",
+              [
+                "village",
+                "suburb",
+                "neighbourhood",
+                "hamlet",
+                "locality",
+                "isolated_dwelling",
+              ],
+            ],
+          ],
+          layout: {
+            "text-field": textField,
+            "text-font": ["Open Sans Regular"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 10, 10, 15, 13],
+          },
+          paint: {
+            "text-color": "#ffffff",
+            "text-halo-color": "#000000",
+            "text-halo-width": 1.8,
+          },
+        },
+        {
+          id: "sat-label-place-other",
+          type: "symbol",
+          source: sourceId,
+          "source-layer": "place",
+          minzoom: 11,
+          filter: [
+            "!",
+            [
+              "in",
+              ["get", "class"],
+              [
+                "literal",
+                [
+                  "country",
+                  "state",
+                  "province",
+                  "city",
+                  "town",
+                  "village",
+                  "suburb",
+                  "neighbourhood",
+                  "hamlet",
+                  "locality",
+                  "isolated_dwelling",
+                ],
+              ],
+            ],
+          ],
+          layout: {
+            "text-field": textField,
+            "text-font": ["Open Sans Regular"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 11, 10, 15, 12],
+          },
+          paint: {
+            "text-color": "#f1f5f9",
+            "text-halo-color": "#000000",
+            "text-halo-width": 1.7,
+          },
+        },
+        {
+          id: "sat-label-place-city",
+          type: "symbol",
+          source: sourceId,
+          "source-layer": "place",
+          minzoom: 4,
+          filter: ["in", ["get", "class"], ["literal", ["city", "town"]]],
+          layout: {
+            "text-field": textField,
+            "text-font": ["Open Sans Regular"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 4, 11, 10, 16],
+          },
+          paint: {
+            "text-color": "#ffffff",
+            "text-halo-color": "#000000",
+            "text-halo-width": 2,
+          },
+        },
+        {
+          id: "sat-label-place-major",
+          type: "symbol",
+          source: sourceId,
+          "source-layer": "place",
+          minzoom: 0,
+          filter: [
+            "in",
+            ["get", "class"],
+            ["literal", ["country", "state", "province"]],
+          ],
+          layout: {
+            "text-field": textField,
+            "text-font": ["Open Sans Regular"],
+            "text-size": ["interpolate", ["linear"], ["zoom"], 2, 11, 6, 15],
+          },
+          paint: {
+            "text-color": "#f8fafc",
+            "text-halo-color": "#000000",
+            "text-halo-width": 2,
+          },
+        },
+      );
+    }
+
+    return layers as unknown as LayerSpecification[];
+  }
+
+  for (const id of layerIds) {
+    if (
+      /place|label|name|city|town|village|poi|road|street/.test(
+        id.toLowerCase(),
+      )
+    ) {
+      layers.push({
+        id: `sat-auto-label-${id}`,
+        type: "symbol",
+        source: sourceId,
+        "source-layer": id,
+        layout: {
+          "text-field": textField,
+          "text-font": ["Open Sans Regular"],
+          "text-size": 12,
+        },
+        paint: {
+          "text-color": "#ffffff",
+          "text-halo-color": "#000000",
+          "text-halo-width": 1.8,
+        },
+      });
+    }
+  }
+
+  return layers as unknown as LayerSpecification[];
 }
